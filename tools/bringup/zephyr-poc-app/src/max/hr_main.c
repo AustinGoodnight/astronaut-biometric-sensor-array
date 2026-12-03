@@ -7,6 +7,9 @@
  *   spectral_hr.c    frequency-domain tracker (published by default)
  *   classic_hr.c     autocorrelation estimate, for a still wrist
  *   bench.c          USB bench protocol for the testing pages
+ * It also feeds the derived vitals, which need the same samples and heart rate:
+ *   ../vitals/resp.c    respiration rate from the PPG (and IMU), every sample
+ *   ../vitals/ectemp.c  core temperature (ECTemp) and PSI, from the published HR
  *
  * One session starts at boot and runs continuously; finger placed/removed is handled
  * by the classic path's step-artifact detector. Switching the LED restarts the session.
@@ -25,6 +28,8 @@
 #include <zephyr/logging/log.h>
 
 #include "../motion/motion.h"
+#include "../vitals/ectemp.h"
+#include "../vitals/resp.h"
 #include "bench.h"
 #include "classic_hr.h"
 #include "spectral_hr.h"
@@ -90,6 +95,10 @@ static long lastRaw;
 static bool pubValid;
 static int32_t pubBpm;
 
+/* Latest respiration second, for the status line */
+static struct resp_status respNow;
+static bool respHave;
+
 static const char *led_name(uint8_t led)
 {
     return led == 1 ? "red" : led == 2 ? "IR" : "green";
@@ -102,6 +111,10 @@ static void startSession(void)
     lastTickSample = 0;
     classic_hr_reset();
     spectral_hr_reset();
+    /* A new LED changes the baseline and pulse shape, so respiration starts over too.
+     * Core temperature doesn't: it tracks the person, not the signal. */
+    resp_reset();
+    respHave = false;
     pubValid = false;
     sessionStartMs = k_uptime_get();
     LOG_INF("SESSION START - warming up ~10s (2s settle + 8s window), keep finger still");
@@ -153,11 +166,42 @@ static void set_spectral(bool on)
     bench_log("HR algorithm %s", on ? "spectral" : "classic");
 }
 
+static void reset_baseline(void)
+{
+    ectemp_reset_baseline();
+    bench_log("PSI baseline reset: averaging the next 3 minutes with a heart rate");
+}
+
 static const struct bench_handlers bench_cmds = {
     .set_led = set_led,
     .set_led_current = set_led_current,
     .set_spectral = set_spectral,
+    .reset_baseline = reset_baseline,
 };
+
+/* Core temperature / PSI: one second of the published heart rate. Once a minute this
+ * updates the estimate and prints a vitals: line. */
+static void vitalsSecond(void)
+{
+    struct ectemp_minute m;
+
+    if (!ectemp_add_second(pubValid, (float)pubBpm, &m)) {
+        return;
+    }
+    char hrText[12] = "--", psiText[12] = "--", baseText[32] = "--";
+
+    if (m.has_hr) {
+        snprintf(hrText, sizeof(hrText), "%.1f", (double)m.hr);
+    }
+    if (m.has_psi) {
+        snprintf(psiText, sizeof(psiText), "%.2f", (double)m.psi);
+    }
+    if (m.has_baseline) {
+        snprintf(baseText, sizeof(baseText), "%.1f/%.2f", (double)m.hr0, (double)m.ct0);
+    }
+    bench_log("vitals: minute=%u ct=%.3f var=%.4f hr=%s psi=%s base=%s", (unsigned)m.minute,
+              (double)m.ct, (double)m.v, hrText, psiText, baseText);
+}
 
 /* ---- once a second ---- */
 
@@ -232,16 +276,40 @@ static void onTick(void)
         snprintf(motText, sizeof(motText), " mot=%.2f", (double)sMot);
     }
 
+    vitalsSecond();
+
+    /* rr: published respiration (breaths/min), rrw: why this second has no fresh
+     * estimate (or ok), ct / psi: the last minute's core temperature and PSI. Appended
+     * last so the older pages' status parsers still match. */
+    char rrText[16] = "--", ctText[12] = "--", psiText[12] = "--";
+    float rr;
+    struct ectemp_minute em;
+
+    if (resp_latest(&rr)) {
+        snprintf(rrText, sizeof(rrText), "%.1f", (double)rr);
+    }
+    if (ectemp_latest(&em)) {
+        snprintf(ctText, sizeof(ctText), "%.2f", (double)em.ct);
+        if (em.has_psi) {
+            snprintf(psiText, sizeof(psiText), "%.1f", (double)em.psi);
+        }
+    }
+    const char *rrWhy = respHave ? resp_reason_name(respNow.reason) : "warming";
+
     /* bench_log, not LOG_INF: the testing page needs this in bench mode too. */
-    bench_log("status: ir=%ld avgBpm=%s led=%u acdc=%.2f%% r=%.2f fs=%.1f est=%.1fms%s%s",
+    bench_log("status: ir=%ld avgBpm=%s led=%u acdc=%.2f%% r=%.2f fs=%.1f est=%.1fms%s%s"
+              " rr=%s rrw=%s ct=%s psi=%s",
               lastRaw, bpmText, ledCurrent, (double)(cl.acdc * 100.0f), (double)cl.r,
-              (double)fsHz, (double)(clUs / 1000.0f), motText, hrText);
+              (double)fsHz, (double)(clUs / 1000.0f), motText, hrText,
+              rrText, rrWhy, ctText, psiText);
 }
 
-/* acc: accelerometer (m/s^2) aligned to this sample, or NULL if there is none. */
-static void processSample(long raw, const float *acc)
+/* slot2: slot 2's reading, or < 0 if slot 2 is off. acc / gyr: accelerometer (m/s^2)
+ * and gyro (rad/s) aligned to this sample, or NULL if there is none. */
+static void processSample(long raw, long slot2, const float *acc, const float *gyr)
 {
     float filtered;
+    float s2 = (float)slot2;
 
     sampleIdx++;
     lastRaw = raw;
@@ -249,8 +317,11 @@ static void processSample(long raw, const float *acc)
     if (classic_hr_add_sample((float)raw, &filtered)) {
         LOG_INF("step artifact detected - resetting filters, holding off");
     }
+    if (resp_add_sample((float)raw, slot2 >= 0 ? &s2 : NULL, acc, gyr, &respNow)) {
+        respHave = true;
+    }
     if (motion_available()) {
-        bench_send_mc(filtered, acc);
+        bench_send_mc(filtered, acc, gyr);
     }
     if (sampleIdx - lastTickSample >= (uint32_t)fsHz) {
         lastTickSample = sampleIdx;
@@ -285,6 +356,7 @@ int ppg_init(void)
     LOG_INF("MAX30101 init succeeded (%s only, LED 0x%02X, spectral + autocorrelation)",
             led_name(ppgLed), ledCurrent);
     bench_init(&bench_cmds);
+    ectemp_reset();
     startSession();
     return 0;
 }
@@ -292,9 +364,9 @@ int ppg_init(void)
 /* Read every sample waiting in the FIFO and run each one through the pipeline. */
 void ppg_poll(void)
 {
-    static float accPrev[AXES];
-    static bool accPrevOk;
-    float accNow[AXES];
+    static float accPrev[AXES], gyrPrev[AXES];
+    static bool accPrevOk, gyrPrevOk;
+    float accNow[AXES], gyrNow[AXES];
     uint8_t wr, rd;
     int pending;
 
@@ -302,6 +374,7 @@ void ppg_poll(void)
      * newest PPG sample; the samples in between are interpolated from the previous
      * poll's reading (polls are 50 ms apart, motion is < 4 Hz). */
     bool accOk = motion_available() && motion_read_accel(accNow) == 0;
+    bool gyrOk = motion_available() && motion_read_gyro(gyrNow) == 0;
 
     if (i2c_reg_read_byte_dt(&ppg_i2c, MAX3010X_REG_FIFO_WR_PTR, &wr) < 0 ||
         i2c_reg_read_byte_dt(&ppg_i2c, MAX3010X_REG_FIFO_RD_PTR, &rd) < 0) {
@@ -333,26 +406,39 @@ void ppg_poll(void)
             sensor_channel_get(ppg_sensor, ppg_chan2, &sample2);
         }
 
-        float acc[AXES];
-        const float *accp = NULL;
+        float acc[AXES], gyr[AXES];
+        const float *accp = NULL, *gyrp = NULL;
+        float t = (float)(i + 1) / (float)pending;
 
         if (accOk) {
-            float t = (float)(i + 1) / (float)pending;
-
             for (int a = 0; a < AXES; a++) {
                 acc[a] = accPrevOk ? accPrev[a] + (accNow[a] - accPrev[a]) * t : accNow[a];
             }
             accp = acc;
         }
+        if (gyrOk) {
+            for (int a = 0; a < AXES; a++) {
+                gyr[a] = gyrPrevOk ? gyrPrev[a] + (gyrNow[a] - gyrPrev[a]) * t : gyrNow[a];
+            }
+            gyrp = gyr;
+        }
+
+        /* Respiration uses slot 2 only while it's a different LED from slot 1 (after a
+         * C<n> switch the two can be the same LED). */
+        bool slot2Used = PPG_SLOT2_LED != 0 && ppgLed != PPG_SLOT2_LED;
 
         bench_send_raw(sample.val1, sample2.val1);
-        processSample(sample.val1, accp);
+        processSample(sample.val1, slot2Used ? sample2.val1 : -1, accp, gyrp);
     }
 
     if (accOk) {
         memcpy(accPrev, accNow, sizeof(accPrev));
     }
     accPrevOk = accOk;
+    if (gyrOk) {
+        memcpy(gyrPrev, gyrNow, sizeof(gyrPrev));
+    }
+    gyrPrevOk = gyrOk;
 
     bench_poll();
 }

@@ -143,7 +143,7 @@ select.compact {
 
 /* Meters: a hairline track with ticks and a diamond marker */
 .meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4) var(--sp-5); }
-@media (min-width: 640px) { .meters { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 640px) { .meters { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .meter-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .meter-head .label { display: flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--text); }
 .meter {
@@ -250,6 +250,7 @@ select.compact {
 <symbol id="i-layout-dashboard" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1" /> <rect width="7" height="5" x="14" y="3" rx="1" /> <rect width="7" height="9" x="14" y="12" rx="1" /> <rect width="7" height="5" x="3" y="16" rx="1" /></symbol>
 <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16" /> <path d="M4 12h16" /> <path d="M4 19h16" /></symbol>
 <symbol id="i-heart-pulse" viewBox="0 0 24 24"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" /> <path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" /></symbol>
+<symbol id="i-git-compare" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3" /> <circle cx="6" cy="6" r="3" /> <path d="M13 6h3a2 2 0 0 1 2 2v7" /> <path d="M11 18H8a2 2 0 0 1-2-2V9" /></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401" /></symbol>
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></symbol>
 <symbol id="i-radio" viewBox="0 0 24 24"><path d="M16.247 7.761a6 6 0 0 1 0 8.478" /> <path d="M19.075 4.933a10 10 0 0 1 0 14.134" /> <path d="M4.925 19.067a10 10 0 0 1 0-14.134" /> <path d="M7.753 16.239a6 6 0 0 1 0-8.478" /> <circle cx="12" cy="12" r="2" /></symbol>
@@ -265,7 +266,6 @@ select.compact {
   <h1 class="app-title">Overview</h1>
   <div class="pills">
     <span class="pill" id="pill-hr" title="Heart rate"><svg class="icon sm" aria-hidden="true"><use href="#i-heart-pulse"/></svg><span>HR</span></span>
-    <span class="pill" id="pill-resp" title="Respiration"><svg class="icon sm" aria-hidden="true"><use href="#i-wind"/></svg><span>Resp</span></span>
     <span class="pill" id="pill-temp" title="Skin temperature"><svg class="icon sm" aria-hidden="true"><use href="#i-thermometer"/></svg><span>Temp</span></span>
     <span class="pill" id="pill-gsr" title="Skin conductance"><svg class="icon sm" aria-hidden="true"><use href="#i-droplets"/></svg><span>GSR</span></span>
   </div>
@@ -282,11 +282,6 @@ select.compact {
       <div class="meter-foot"><span>30</span><span class="sub" id="s-hr"></span><span>200</span></div>
     </div>
     <div class="meter-cell">
-      <div class="meter-head"><span class="label"><svg class="icon sm" aria-hidden="true"><use href="#i-wind"/></svg>Respiration</span><span class="badge muted" id="v-resp">—</span></div>
-      <div class="meter off" id="m-resp"><i class="thumb"></i></div>
-      <div class="meter-foot"><span>4</span><span class="sub" id="s-resp"></span><span>40</span></div>
-    </div>
-    <div class="meter-cell">
       <div class="meter-head"><span class="label"><svg class="icon sm" aria-hidden="true"><use href="#i-thermometer"/></svg>Skin temp</span><span class="badge muted" id="v-temp">—</span></div>
       <div class="meter off" id="m-temp"><i class="thumb"></i></div>
       <div class="meter-foot"><span>25 °C</span><span class="sub" id="s-temp"></span><span>40 °C</span></div>
@@ -301,9 +296,10 @@ select.compact {
   <div class="toolbar">
     <span class="hint" id="vSummary">No board connected. Connect it (top right) or start the demo.</span>
     <select class="compact" id="selSpan" aria-label="Chart time span">
+      <option value="30" selected>30 s</option>
       <option value="60">1 min</option>
       <option value="300">5 min</option>
-      <option value="600" selected>10 min</option>
+      <option value="600">10 min</option>
       <option value="1800">30 min</option>
     </select>
   </div>
@@ -312,10 +308,6 @@ select.compact {
     <div class="card">
       <div class="card-head"><h2 class="card-title">Heart rate</h2></div>
       <div class="chart-box"><canvas id="ch-hr"></canvas></div>
-    </div>
-    <div class="card">
-      <div class="card-head"><h2 class="card-title">Respiration</h2></div>
-      <div class="chart-box"><canvas id="ch-resp"></canvas></div>
     </div>
     <div class="card">
       <div class="card-head"><h2 class="card-title">Skin temperature</h2></div>
@@ -329,7 +321,6 @@ select.compact {
     <div class="card span-all">
       <div class="card-head"><h2 class="card-title">Sensors</h2><span class="hint" id="vLinks">No board connected</span></div>
       <div class="kv"><span class="label"><svg class="icon sm" aria-hidden="true"><use href="#i-heart-pulse"/></svg>Heart rate</span><span class="badge muted" id="a-hr">—</span></div>
-      <div class="kv"><span class="label"><svg class="icon sm" aria-hidden="true"><use href="#i-wind"/></svg>Respiration</span><span class="badge muted" id="a-resp">—</span></div>
       <div class="kv"><span class="label"><svg class="icon sm" aria-hidden="true"><use href="#i-thermometer"/></svg>Skin temp</span><span class="badge muted" id="a-temp">—</span></div>
       <div class="kv"><span class="label"><svg class="icon sm" aria-hidden="true"><use href="#i-droplets"/></svg>GSR</span><span class="badge muted" id="a-gsr">—</span></div>
       <p class="hint">Time since each sensor last reported. Green: in the last 10 s. Amber: stale.</p>
@@ -377,7 +368,6 @@ const KEEP_MS = 60 * 60 * 1000;
 
 // Line formats, matched against every line from every source.
 const HR_STATUS_RE = /status: ir=\d+ avgBpm=(\d+|--|warming\(\d+\/\d+s\))(?: led=\d+)?(?: acdc=([\d.]+)%)?(?: r=([\d.]+))?/;
-const RESP_RE = /^resp\s*[,=:]\s*(\d+(?:\.\d+)?)$/i;                    // resp,<breaths/min>
 const TEMP_RE = /^(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)$/;                 // MAX30205 bring-up: temp_c,temp_f
 const GSR_RE = /^gsr\s*[,=:]\s*(-?\d+(?:\.\d+)?)(?:\s*u?s)?$/i;        // gsr,<µS>
 
@@ -386,8 +376,6 @@ const GSR_RE = /^gsr\s*[,=:]\s*(-?\d+(?:\.\d+)?)(?:\s*u?s)?$/i;        // gsr,<�
 const METRICS = {
   hr:   { label: 'Heart rate', unit: 'bpm', min: 30, max: 200, dec: 0, axis: 'bpm',
           cls: v => v < 40 || v > 160 ? 'bad' : v < 50 || v > 120 ? 'warn' : '' },
-  resp: { label: 'Respiration', unit: 'br/min', min: 4, max: 40, dec: 1, axis: 'br/min',
-          cls: v => v < 8 || v > 30 ? 'bad' : v < 10 || v > 24 ? 'warn' : '' },
   temp: { label: 'Skin temp', unit: '°C', min: 25, max: 40, dec: 1, axis: '°C',
           cls: v => v < 28 || v > 38.5 ? 'bad' : v < 30 || v > 37 ? 'warn' : '' },
   gsr:  { label: 'GSR', unit: 'µS', min: 0, max: 20, dec: 2, axis: 'µS',
@@ -397,8 +385,8 @@ const KEYS = Object.keys(METRICS);
 
 /* ---- State ---- */
 const S = {
-  series: { hr: [], resp: [], temp: [], gsr: [] },   // { t, v }
-  last: { hr: null, resp: null, temp: null, gsr: null }, // { t, v, ... }
+  series: { hr: [], temp: [], gsr: [] },   // { t, v }
+  last: { hr: null, temp: null, gsr: null }, // { t, v, ... }
   dev: null, wantConnected: false, boardText: null,
   demo: null,
   rec: { on: false, rows: [], timer: null, started: null },
@@ -452,7 +440,6 @@ function handleLine(line) {
     render('hr');
     return true;
   }
-  if ((m = RESP_RE.exec(line))) { push('resp', +m[1]); return true; }
   if ((m = TEMP_RE.exec(line))) { push('temp', +m[1]); return true; }
   if ((m = GSR_RE.exec(line))) { push('gsr', +m[1]); return true; }
   return false;
@@ -492,7 +479,7 @@ function decodePayload(bytes) {
   if (!on('hr')) blank('hr', 'no sensor');
   else if (hr) push('hr', hr);
   else blank('hr', 'no pulse');
-  if (on('resp')) push('resp', get('resp')); else blank('resp', 'no sensor');
+  // Respiration (F.resp) is still in the packet but not shown: the firmware only sends a placeholder.
   if (!on('temp')) blank('temp', 'no sensor');
   else if (tempX10) push('temp', (tempX10 / 10 - 32) * 5 / 9);   // °F × 10 -> °C
   if (!on('res')) blank('gsr', 'no sensor');
@@ -567,13 +554,11 @@ function toggleDemo() {
   S.demo = setInterval(() => {
     k++;
     const hr = 72 + 8 * Math.sin(k / 40) + (Math.random() - .5) * 3;
-    const resp = 15 + 2 * Math.sin(k / 70) + (Math.random() - .5);
     const t = 33.6 + 0.6 * Math.sin(k / 120) + (Math.random() - .5) * .05;
     gsr += (5 - gsr) * .02 + (Math.random() - .5) * .15 + (k % 90 === 0 ? 2.5 : 0); // tonic level + occasional phasic response
     const p = new Uint8Array(PAYLOAD_LEN);
     const put = (key, v) => packBits(p, F[key][0], F[key][1], v);
     put('hr', Math.round(hr));
-    put('resp', Math.round(resp));
     put('res', Math.min(2047, Math.round(1000 / Math.max(0.5, gsr))));   // µS -> kΩ
     put('temp', Math.round((t * 9 / 5 + 32) * 10));                     // °C -> °F × 10
     put('lat', 0); put('lon', 0);
@@ -656,7 +641,7 @@ function makeCharts() {
       data: { datasets: [{ data: [], showLine: true, pointRadius: 0, borderWidth: 1.5, borderColor: cssVar('--accent'), spanGaps: false }] },
       options: {
         plugins: { legend: { display: false }, tooltip: { callbacks: {
-          title: (c) => `${(-c[0].raw.x).toFixed(1)} min ago`,
+          title: (c) => `${(-c[0].raw.x).toFixed(charts.unit === 1000 ? 0 : 1)} ${charts.unit === 1000 ? 's' : 'min'} ago`,
           label: (c) => `${c.raw.y.toFixed(M.dec)} ${M.unit}`,
         } } },
         scales: { x: axis('Minutes ago', { type: 'linear', max: 0, ticks: { callback: v => -v } }), y: axis(M.axis) },
@@ -668,18 +653,22 @@ function updateCharts() {
   if (typeof Chart === 'undefined') return;
   if (!charts.list) makeCharts();
   const now = Date.now(), span = +$('selSpan').value * 1000;
+  // Short spans read in seconds, long ones in minutes.
+  const unit = span <= 120000 ? 1000 : 60000;
+  charts.unit = unit;
   for (const key of KEYS) {
     const c = charts.list[key], pts = [];
     let prev = null;
     for (const p of S.series[key]) {
       if (p.t < now - span) continue;
       // Break the line across gaps longer than the stale limit.
-      if (prev && p.t - prev.t > STALE_MS) pts.push({ x: (prev.t + 1 - now) / 60000, y: null });
-      pts.push({ x: (p.t - now) / 60000, y: p.v });
+      if (prev && p.t - prev.t > STALE_MS) pts.push({ x: (prev.t + 1 - now) / unit, y: null });
+      pts.push({ x: (p.t - now) / unit, y: p.v });
       prev = p;
     }
     c.data.datasets[0].data = pts;
-    c.options.scales.x.min = -span / 60000;
+    c.options.scales.x.min = -span / unit;
+    c.options.scales.x.title.text = unit === 1000 ? 'Seconds ago' : 'Minutes ago';
     c.update('none');
   }
   charts.dirty = false;
@@ -690,14 +679,13 @@ function resetCharts() {
 }
 
 /* ---- Recording: one row per second with the latest value of each sensor ---- */
-const CSV_COLUMNS = ['time_iso', 'epoch_ms', 'hr_bpm', 'hr_r', 'resp_brpm', 'skin_temp_c', 'gsr_us'];
+const CSV_COLUMNS = ['time_iso', 'epoch_ms', 'hr_bpm', 'hr_r', 'skin_temp_c', 'gsr_us'];
 function fresh(key) { const L = S.last[key]; return L && L.v != null && Date.now() - L.t < STALE_MS ? L : null; }
 function snapshot() {
-  const hr = fresh('hr'), rs = fresh('resp'), t = fresh('temp'), g = fresh('gsr'), now = Date.now();
+  const hr = fresh('hr'), t = fresh('temp'), g = fresh('gsr'), now = Date.now();
   S.rec.rows.push({
     time_iso: new Date(now).toISOString(), epoch_ms: now,
     hr_bpm: hr ? hr.v : '', hr_r: hr && hr.r != null ? hr.r : '',
-    resp_brpm: rs ? rs.v : '',
     skin_temp_c: t ? t.v : '', gsr_us: g ? g.v : '',
   });
 }
@@ -769,7 +757,7 @@ function init() {
 }
 init();
 </script>
-<!-- Side menu (same in the RF, HR and Overview pages) -->
+<!-- Side menu (same in the Overview, RF, HR and HR compare pages) -->
 <div class="drawer-backdrop" id="menuBackdrop"></div>
 <nav class="drawer" id="sideMenu" aria-label="Pages">
   <div class="drawer-head">
@@ -777,9 +765,10 @@ init();
     <button class="drawer-close" id="btnMenuClose" title="Close menu" aria-label="Close menu"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
   </div>
   <div class="drawer-section">Dev Pages</div>
-    <a class="drawer-link current" href="../overview/" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-layout-dashboard"/></svg><span><b>Overview</b><small>HR, respiration, skin temp, GSR</small></span></a>
+    <a class="drawer-link current" href="../overview/" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-layout-dashboard"/></svg><span><b>Overview</b><small>HR, skin temp, GSR</small></span></a>
     <a class="drawer-link" href="../lora-range/"><svg class="icon" aria-hidden="true"><use href="#i-radio"/></svg><span><b>RF</b><small>LoRa range test</small></span></a>
     <a class="drawer-link" href="../hr-testing/"><svg class="icon" aria-hidden="true"><use href="#i-heart-pulse"/></svg><span><b>HR</b><small>PPG monitor</small></span></a>
+    <a class="drawer-link" href="../hr-compare/"><svg class="icon" aria-hidden="true"><use href="#i-git-compare"/></svg><span><b>HR compare</b><small>Spectral vs. classic algorithm</small></span></a>
 </nav>
 <script>
 (function () {

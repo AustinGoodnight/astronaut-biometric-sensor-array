@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remote Monitor</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+.profile { position: absolute; left: 24px; bottom: 24px; width: min(460px, calc(100% - 48px)); padding: 14px 16px 10px; }
+.profile header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; font-size: 13px; }
+.profile svg { width: 100%; height: 80px; display: block; }
+.profile footer { display: flex; justify-content: space-between; margin-top: 4px; }
+
+.views { margin-bottom: var(--gap); }
+
+.topbar .views { margin: 0; }
+/* top box, mid section, bottom pair: the mid section has one fixed height on
+   every view, so the bottom pair never moves; Devices scrolls inside it */
+.panel { display: flex; flex-direction: column; }
+.topbar { flex: none; }
+#bento { display: flex; flex-direction: column; gap: var(--gap); }
+#bento > .hero { flex: none; }
+.mid, .foot { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+.mid { height: 426px; flex: none; overflow-y: auto; scrollbar-width: none; border-radius: var(--rad); }
+.mid::-webkit-scrollbar { display: none; }
+.mid.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 36px), transparent); mask-image: linear-gradient(#000 calc(100% - 36px), transparent); }
+.foot { flex: none; }
+.mid > .card { display: flex; flex-direction: column; }
+.topbar .tr { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.topbar .tr .pick { max-width: 150px; text-overflow: ellipsis; }
+.panel { padding-bottom: 16px; }
+.panel { --gap: 12px; }
+.topbar { margin-bottom: 12px; min-height: 40px; }
+.panel-f { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: var(--gap); }
+.sim { display: flex; align-items: center; gap: 8px; }
+
+/* top box: strain on the left, the one-line condition on the right, walk stats underneath */
+.hero { padding: 14px 20px 12px; }
+#ov-cardio, #ov-heat, #ov-air, #c-boards { padding: 12px 18px; }
+#ov-cardio .gauge.mini, #ov-heat .gauge.mini, #ov-air .gauge.mini { max-width: 126px; }
+#ov-cardio .mrow, #ov-heat .mrow { padding-top: 5px; margin-top: 5px; }
+.hero-g { display: grid; grid-template-columns: minmax(150px, .8fr) minmax(0, 1.6fr); gap: 22px; align-items: start; }
+.strain .lbl, .cond .lbl { display: flex; align-items: center; gap: 6px; }
+.strain .lbl .ic { width: 15px; height: 15px; }
+.strain .sv { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; }
+.strain .sv .num { font-size: 38px; }
+.strain .sv span:last-child { font-size: 12px; color: var(--on-dark-2); }
+.pips { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; margin-top: 8px; }
+.pips i { height: 6px; border-radius: 3px; background: var(--dark-2); position: relative; overflow: hidden; }
+.pips i b { position: absolute; inset: 0 auto 0 0; border-radius: 3px; }
+.strain .sw { margin-top: 6px; font-size: 12.5px; color: var(--on-dark-2); }
+.strain .sw b { font-weight: 500; color: var(--on-dark); }
+.strain.stale .num, .strain.stale .pips { opacity: .35; }
+.cond h2 { margin: 6px 0 4px; font-size: 21px; font-weight: 400; letter-spacing: -.02em; line-height: 1.15; }
+.cond h2[data-s="warn"] { color: var(--warn-d); }
+.cond h2[data-s="bad"], .cond h2[data-s="lost"] { color: var(--bad-d); }
+.cond .why { margin: 0; color: var(--on-dark-2); font-size: 12.5px; min-height: 1.35em; }
+
+/* link and boards strip */
+.boards { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.5fr); gap: 22px; margin-top: 6px; align-items: center; }
+.boards .sig { display: flex; align-items: flex-end; gap: 14px; }
+.boards .sig .bigval { margin: 0; }
+.boards .sig .bigval .num { font-size: 34px; }
+.boards .matrix { grid-template-columns: repeat(12, 1fr); gap: 3px; margin: 0; flex: 1; }
+.boards .matrix div { gap: 3px; }
+.devrows { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px 14px; font-size: 12.5px; align-items: center; }
+.devrows b { font-weight: 500; display: inline-flex; align-items: center; gap: 8px; }
+.devrows span { color: var(--on-dark-2); white-space: nowrap; }
+.devrows .warn { color: var(--warn-d); } .devrows .bad { color: var(--bad-d); }
+.c-boards.alarm { box-shadow: inset 0 0 0 1.5px var(--bad-d); }
+.c-boards .btn { padding: 6px 12px; font-size: 12.5px; background: var(--dark-2); }
+
+/* suit air: two gauges and a short list */
+.airg { display: grid; grid-template-columns: 1fr 1fr minmax(0, 1.15fr); gap: 10px 16px; align-items: start; }
+.airg .mrow:first-child { border-top: 0; margin-top: 4px; padding-top: 4px; }
+.wgrid { display: grid; grid-template-columns: 148px minmax(0, 1.5fr) minmax(0, 1fr); gap: 18px; align-items: center; margin-top: 6px; }
+.wgrid .trend .plot { min-height: 104px; }
+.wgrid .side .mrow:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+.note { margin: 6px 0 0; font-size: 11.5px; color: var(--ink-3); grid-column: 1 / -1; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 4px; }
+.tiles .mrow { border-top: 0; align-content: start; }
+.trend.mini { grid-column: 1 / -1; margin-top: 4px; }
+.trend.mini .plot { min-height: 58px; margin-top: 4px; }
+.trend.mini .band-l { display: none; }
+#b-cardio, #b-heat, #b-move, #e-air, #e-comfort { padding: 14px 18px; }
+#b-move { padding-bottom: 12px; }
+.envempty.small h3 { font-size: 17px; margin: 8px 0 4px; }
+.led { width: 7px; height: 7px; border-radius: 50%; background: var(--good-d); display: inline-block; flex: none; }
+.led.lost { background: var(--bad-d); } .led.none { background: transparent; box-shadow: inset 0 0 0 1.5px var(--on-dark-2); }
+.batt { display: inline-flex; align-items: center; gap: 8px; }
+.batt b { position: relative; width: 24px; height: 11px; border: 1.5px solid var(--on-dark-2); border-radius: 4px; }
+.batt b::after { content: ""; position: absolute; right: -4px; top: 2.5px; width: 2px; height: 4px; border-radius: 1px; background: var(--on-dark-2); }
+.batt b i { position: absolute; left: 1.5px; top: 1.5px; bottom: 1.5px; border-radius: 1.5px; background: var(--on-dark); }
+
+
+.act { display: grid; grid-template-columns: auto auto auto auto 1fr; gap: 24px; align-items: end; margin-top: 6px; }
+.act .stat .num { font-size: 26px; display: block; }
+.act .stat .lbl { display: block; margin-top: 4px; }
+.bars { display: flex; align-items: flex-end; gap: 5px; height: 44px; }
+.bars i { flex: 1; height: 100%; border-radius: 6px; background: var(--dark-2); position: relative; }
+.bars i b { position: absolute; inset: auto 0 0 0; border-radius: 6px; background: var(--lilac); transition: height .6s; }
+.bars i:last-child b { background: var(--accent); }
+
+.envempty h3 { margin: 10px 0 6px; font-size: 22px; font-weight: 400; letter-spacing: -.02em; }
+.envempty p { margin: 0; color: var(--ink-2); font-size: 13px; max-width: 58ch; }
+.envempty .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
+.envempty .chips span { font-size: 12.5px; padding: 5px 11px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px #cfcdc3; color: var(--ink-2); }
+
+.devmini .rows { display: grid; gap: 10px; margin-top: 14px; }
+.devmini .rows div { display: grid; grid-template-columns: auto 1fr auto auto; gap: 10px; align-items: center; font-size: 13px; }
+.devmini .rows span { color: var(--on-dark-2); }
+.devmini .btn { padding: 6px 12px; font-size: 12.5px; background: var(--dark-2); }
+
+.device .dev { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 22px; align-items: start; }
+.render { background: #171a18; border-radius: 20px; aspect-ratio: 4 / 3; display: grid; place-items: center; overflow: hidden; }
+.render svg { width: 92%; height: auto; }
+.device .kv { margin-top: 12px; }
+.device .kv .num { font-size: 20px; }
+.sensors { display: grid; grid-template-columns: 1fr auto; gap: 8px 14px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--dark-2); align-items: center; }
+.sensors b { font-weight: 500; font-size: 13px; display: block; }
+.sensors small { font-size: 12px; color: var(--on-dark-2); }
+.device .note { font-size: 12px; color: var(--on-dark-2); margin-top: 12px; }
+
+@media (max-width: 900px) {
+  .profile { left: 16px; bottom: 16px; width: calc(100% - 32px); }
+  .profile svg { height: 56px; }
+  .act { grid-template-columns: 1fr 1fr; }
+  .act .bars { grid-column: 1 / -1; }
+  .wgrid { grid-template-columns: 1fr; }
+  .tiles { grid-template-columns: 1fr; }
+  .topbar { flex-wrap: wrap; }
+  .mid { overflow: visible; height: auto; }
+  .hero-g, .boards { grid-template-columns: 1fr; gap: 12px; }
+  .airg { grid-template-columns: 1fr 1fr; }
+  .airg > div:last-child { grid-column: span 2; }
+  .devrows { grid-template-columns: auto auto; }
+  .views { display: flex; overflow-x: auto; }
+  .devrows { grid-template-columns: auto auto; }
+  .device .dev { grid-template-columns: 1fr; }
+  .render { max-width: 240px; }
+}
+</style>
+</head>
+<body class="fixed">
+
+<div class="map" id="map">
+  <canvas id="terrain"></canvas>
+  <canvas id="live"></canvas>
+</div>
+
+<div class="overlay">
+  <div class="coords glass">
+    <div><span class="lbl">Lat</span><span id="lat">--</span></div>
+    <div><span class="lbl">Lon</span><span id="lon">--</span></div>
+    <div><span class="lbl">Elevation</span><span id="elev">--</span></div>
+  </div>
+  <div class="profile glass">
+    <header><span>Elevation along path</span><span class="lbl" id="gain">--</span></header>
+    <svg id="prof" preserveAspectRatio="none"></svg>
+    <footer class="lbl"><span>Base</span><span id="profNow">now</span></footer>
+  </div>
+  <div class="scale"><span class="lbl" id="scaleLbl">200 m</span><i id="scaleBar"></i></div>
+</div>
+
+<main class="panel" id="panel">
+  <div class="topbar">
+    <div class="seg views" id="views" role="tablist">
+      <button data-v="overview" role="tab">Overview</button>
+      <button data-v="bio" role="tab">Biometric</button>
+      <button data-v="env" role="tab">Environment</button>
+      <button data-v="devices" role="tab">Devices</button>
+    </div>
+    <div class="tr">
+      <select class="pick" id="sim" aria-label="Simulate (demo only)" title="Simulate (demo only)">
+        <option value="normal">Sim: normal</option>
+        <option value="hrstale">Sim: heart rate stale</option>
+        <option value="wristlost">Sim: wrist board lost</option>
+        <option value="suitlost">Sim: suit board lost</option>
+        <option value="suitnone">Sim: no suit board</option>
+        <option value="co2">Sim: CO2 rising</option>
+        <option value="heat">Sim: heat strain</option>
+      </select>
+      <a class="btn light" href="history.html?walk=14&amp;ended=1">End walk</a>
+    </div>
+  </div>
+
+  <div class="bento" id="bento">
+    <section class="card dark hero" id="c-hero">
+      <div class="hero-g">
+        <div class="strain" id="strain">
+          <span class="lbl"><i class="ic" data-ic="pulse"></i>Strain</span>
+          <div class="sv"><span class="num" id="psi">--</span><span>of 10</span></div>
+          <div class="pips" id="pips"></div>
+          <div class="sw" id="sword">--</div>
+        </div>
+        <div class="cond">
+          <span class="lbl">Crew 1, walk 15 · <span id="met">0:42:17</span> out</span>
+          <h2 id="headline">All vitals nominal.</h2>
+          <p class="why" id="why"></p>
+        </div>
+      </div>
+    </section>
+    <div class="mid" id="mid">
+      <svg class="joins"></svg>
+      <section class="card cream" id="ov-cardio">
+        <div class="card-h"><div class="t"><i class="ic" data-ic="heart"></i><span>Heart and breathing<small>Wrist board</small></span></div><span class="pill" data-s="good">Nominal</span></div>
+        <div data-m="hr"><div class="gauge mini" data-k="hr"></div><div class="age"></div></div>
+        <div class="mrow" data-m="resp"><i class="ic" data-ic="lungs"></i><span>Respiration</span><span class="v"><span class="num" data-val="resp">--</span>br/min</span><div class="lin" data-k="resp"></div><div class="age"></div></div>
+      </section>
+      <section class="card cream" id="ov-heat">
+        <div class="card-h"><div class="t"><i class="ic" data-ic="thermo"></i><span>Heat<small>Core, skin and sweat</small></span></div><span class="pill" data-s="good">Nominal</span></div>
+        <div data-m="core"><div class="gauge mini" data-k="core"></div><div class="age"></div></div>
+        <div class="mrow" data-m="skin"><i class="ic" data-ic="thermo"></i><span>Skin temp</span><span class="v"><span class="num" data-val="skin">--</span>°C</span><div class="lin" data-k="skin"></div><div class="age"></div></div>
+        <div class="mrow" data-m="gsr"><i class="ic" data-ic="drop"></i><span>Perspiration</span><span class="v"><span class="num" data-val="gsr">--</span>µS</span><div class="lin" data-k="gsr"></div><div class="age"></div></div>
+      </section>
+      <section class="card cream envempty small" id="ov-envempty">
+        <div class="card-h"><div class="t"><i class="ic" data-ic="wind"></i><span>Suit air<small>Suit board</small></span></div><span class="pill" data-s="stale">Not seen yet</span></div>
+        <h3>No environment data yet.</h3>
+        <p>The suit team's board shares the RF link. Its readings appear here on its first packet.</p>
+      </section>
+      <section class="card cream" id="ov-air">
+        <div class="card-h"><div class="t"><i class="ic" data-ic="wind"></i><span>Suit air<small>Helmet, suit board</small></span></div><span class="pill" data-s="good">Nominal</span></div>
+        <div class="airg">
+          <div data-m="co2"><div class="gcap"><i class="ic" data-ic="bubbles"></i>CO2</div><div class="gauge mini" data-k="co2"></div><div class="age"></div></div>
+          <div data-m="o2"><div class="gcap"><i class="ic" data-ic="wind"></i>O2</div><div class="gauge mini" data-k="o2"></div><div class="age"></div></div>
+          <div>
+            <div class="mrow" data-m="air"><i class="ic" data-ic="thermo"></i><span>Air temp</span><span class="v"><span class="num" data-val="air">--</span>°C<i class="zd" data-zd="air"></i></span></div>
+            <div class="mrow" data-m="rh"><i class="ic" data-ic="drop"></i><span>Humidity</span><span class="v"><span class="num" data-val="rh">--</span>%<i class="zd" data-zd="rh"></i></span></div>
+            <div class="mrow" data-m="pm"><i class="ic" data-ic="bubbles"></i><span>Particulates</span><span class="v"><span class="num" data-val="pm">--</span>µg/m³<i class="zd" data-zd="pm"></i></span></div>
+          </div>
+        </div>
+      </section>
+      <section class="card cream" id="b-cardio">
+        <div class="card-h"><div class="t"><i class="ic" data-ic="heart"></i><span>Heart and breathing<small>Wrist board</small></span></div><span class="pill" data-s="good">Nominal</span></div>
+        <div class="wgrid">
+          <div data-m="hr"><div class="gauge mini" data-k="hr"></div><div class="age"></div></div>
+          <div class="trend" id="t-hr"><header><span>Heart rate, last 10 minutes</span><span id="hrAvg">--</span></header><div class="plot"></div></div>
+          <div class="side">
+            <div class="mrow" data-m="resp"><i class="ic" data-ic="lungs"></i><span>Respiration</span><span class="v"><span class="num" data-val="resp">--</span>br/min</span><div class="lin" data-k="resp"></div><div class="age"></div></div>
+            <p class="note" id="respAvg">--</p>
+          </div>
+        </div>
+      </section>
+      <section class="card cream" id="b-heat">
+        <div class="card-h"><div class="t"><i class="ic" data-ic="thermo"></i><span>Heat<small>Core, skin and sweat</small></span></div><span class="pill" data-s="good">Nominal</span></div>
+        <div class="wgrid">
+          <div data-m="core"><div class="gauge mini" data-k="core"></div><div class="age"></div></div>
+          <div class="trend" id="t-core"><header><span>Core temp, last 30 minutes</span><span id="coreTrend">--</span></header><div class="plot"></div></div>
+          <div class="side">
+            <div class="mrow" data-m="skin"><i class="ic" data-ic="thermo"></i><span>Skin temp</span><span class="v"><span class="num" data-val="skin">--</span>°C</span><div class="lin" data-k="skin"></div><div class="age"></div></div>
+            <div class="mrow" data-m="gsr"><i class="ic" data-ic="drop"></i><span>Perspiration</span><span class="v"><span class="num" data-val="gsr">--</span>µS</span><div class="lin" data-k="gsr"></div><div class="age"></div></div>
+          </div>
+        </div>
+      </section>
+      <section class="card cream" id="e-air">
+        <div class="card-h"><div class="t"><i class="ic" data-ic="wind"></i><span>Breathing air<small>Helmet, suit board</small></span></div><span class="pill" data-s="good">Nominal</span></div>
+        <div class="wgrid">
+          <div data-m="co2"><div class="gcap"><i class="ic" data-ic="bubbles"></i>CO2</div><div class="gauge mini" data-k="co2"></div><div class="age"></div></div>
+          <div class="trend" id="t-co2"><header><span>CO2, last 30 minutes</span><span id="co2Trend">--</span></header><div class="plot"></div></div>
+          <div class="side">
+            <div class="mrow" data-m="o2"><i class="ic" data-ic="wind"></i><span>O2</span><span class="v"><span class="num" data-val="o2">--</span>%</span><div class="lin" data-k="o2"></div><div class="age"></div></div>
+            <p class="note">Sea level air is 20.9 %</p>
+          </div>
+        </div>
+      </section>
+      <section class="card cream" id="e-comfort">
+        <div class="card-h"><div class="t"><i class="ic" data-ic="thermo"></i><span>Comfort<small>Suit air and filtering</small></span></div><span class="pill" data-s="good">Nominal</span></div>
+        <div class="tiles">
+          <div class="mrow" data-m="air"><i class="ic" data-ic="thermo"></i><span>Air temp</span><span class="v"><span class="num" data-val="air">--</span>°C</span><div class="lin" data-k="air"></div><p class="note" id="vent">Vent loop --</p><div class="trend mini" id="t-air"><div class="plot"></div></div><div class="age"></div></div>
+          <div class="mrow" data-m="rh"><i class="ic" data-ic="drop"></i><span>Humidity</span><span class="v"><span class="num" data-val="rh">--</span>%</span><div class="lin" data-k="rh"></div><p class="note">Visor fogs above about 85 %</p><div class="trend mini" id="t-rh"><div class="plot"></div></div><div class="age"></div></div>
+          <div class="mrow" data-m="pm"><i class="ic" data-ic="bubbles"></i><span>Particulates</span><span class="v"><span class="num" data-val="pm">--</span>µg/m³</span><div class="lin" data-k="pm"></div><p class="note">Optional sensor</p><div class="trend mini" id="t-pm"><div class="plot"></div></div><div class="age"></div></div>
+        </div>
+      </section>
+      <section class="card dark device" id="d-wrist" data-dev="wrist"></section>
+      <section class="card dark device" id="d-suit" data-dev="suit"></section>
+      <section class="card dark device" id="d-base" data-dev="base"></section>
+    </div>
+    <div class="foot" id="foot">
+      <svg class="joins"></svg>
+      <section class="card dark" id="b-move">
+        <div class="card-h"><div class="t"><i class="ic" data-ic="steps"></i><span>Movement<small>GPS and pedometer</small></span></div><span class="lbl">Distance per 5 min</span></div>
+        <div class="act">
+          <div class="stat"><span class="num" id="fromBase">--</span><span class="lbl">km from base</span></div>
+          <div class="stat"><span class="num" id="walked">--</span><span class="lbl">km walked</span></div>
+          <div class="stat"><span class="num" id="steps">--</span><span class="lbl">steps</span></div>
+          <div class="stat"><span class="num" id="climbed">--</span><span class="lbl">m climbed</span></div>
+          <div class="bars" id="bars"></div>
+        </div>
+      </section>
+      <section class="card dark c-boards" id="c-boards">
+        <div class="card-h"><div class="t"><i class="ic" data-ic="antenna"></i><span>Link and boards<small>LoRa to base</small></span></div><button class="btn" data-go="devices">Devices</button></div>
+        <div class="boards">
+          <div class="sig" data-m="rssi"><div class="bigval"><span class="num" data-val="rssi">--</span><span>dBm</span></div><div class="matrix" id="matrix2"></div></div>
+          <div class="devrows" id="devrows"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script src="shared.js"></script>
+<script>
+renderNav('live');
+
+/* ============ the walk in progress ============ */
+const PATH = buildPath(ROUTES[0]);
+const { elev: ELEV, cum: CUM } = pathStats(PATH);
+let idx = 520, view;
+
+function relayoutMap() {
+  const mapEl = document.getElementById('map');
+  const { W, H } = sizeCanvases(mapEl);
+  const mobile = innerWidth <= 900;
+  const vis = Math.max(320, mobile ? W : document.getElementById('panel').getBoundingClientRect().left - 24);
+  view = fitView(W, H, vis, PATH, mobile ? { x: 40, top: 110, bot: 170 } : { x: 110, top: 130, bot: 200 });
+  paintTerrain(document.getElementById('terrain'), view);
+  updateScale(view);
+}
+
+/* ============ devices on the shared RF link ============
+   Each board sends its own packets. Per board we track when its last packet
+   arrived (link lost) and, per sensor, when it last flagged a fresh reading
+   (sensor stale). The suit board may not exist yet: then it's "not seen". */
+const now = () => performance.now() / 1000;
+const t0 = now();
+const DEV = {
+  wrist: { name: 'Wrist board', role: 'Biometrics, our team', period: 1.5, sent: 1690, got: 1672, last: t0, battery: 78.4, seen: true, fw: '0.4.2',
+           fresh: { hr: t0, resp: t0, skin: t0, core: t0, gsr: t0, rssi: t0, gps: t0, imu: t0 } },
+  suit:  { name: 'Suit board', role: 'Suit environment, suit team', period: 2, sent: 1262, got: 1240, last: t0, battery: 64.2, seen: true, fw: 'unknown',
+           fresh: { co2: t0, o2: t0, air: t0, vent: t0, rh: t0, pm: t0 } },
+};
+const DEVOF = k => k in DEV.suit.fresh ? DEV.suit : DEV.wrist;
+const SENSORS = {
+  wrist: [['Heart rate', 'Optical, MAX30102', 'hr'], ['Skin temp', 'MAX30205', 'skin'], ['Skin conductance', 'GSR electrodes', 'gsr'], ['Respiration', 'Derived from heart rate', 'resp'], ['Core temp', 'Estimated', 'core'], ['GPS', 'Position and distance', 'gps'], ['Motion', 'Accelerometer, steps', 'imu']],
+  suit: [['O2', 'Electrochemical cell', 'o2'], ['CO2', 'NDIR', 'co2'], ['Air temp, helmet', 'Sensor to confirm', 'air'], ['Air temp, vent loop', 'Sensor to confirm', 'vent'], ['Humidity', 'Capacitive', 'rh'], ['Particulates', 'Optical counter, optional', 'pm'], ['Pressure', 'Suit not pressurized', null]],
+};
+let mode = 'normal';
+document.getElementById('sim').addEventListener('change', e => {
+  mode = e.target.value;
+  DEV.suit.seen = mode !== 'suitnone';
+  if (DEV.suit.seen) { DEV.suit.last = now(); for (const k in DEV.suit.fresh) DEV.suit.fresh[k] = now(); }
+  if (mode === 'normal') { st.co2 = 900; st.core = Math.min(st.core, 37.55); }
+  applyView(); refresh();
+});
+
+/* ============ components ============ */
+// a reading can appear on several cards (Overview groups them, the other views
+// give each its own), so every gauge, meter and number for a key updates together
+const GL = {};
+document.querySelectorAll('#bento .gauge[data-k]').forEach(el => (GL[el.dataset.k] ||= []).push(makeGauge(el, RANGES[el.dataset.k])));
+document.querySelectorAll('#bento .lin[data-k]').forEach(el => (GL[el.dataset.k] ||= []).push(makeLinear(el, RANGES[el.dataset.k])));
+function setK(k, v) {
+  (GL[k] || []).forEach(g => g.set(v));
+  document.querySelectorAll(`[data-val="${k}"]`).forEach(e => e.innerHTML = fmt(v, RANGES[k].dec));
+  const z = zoneOf(RANGES[k], v);
+  document.querySelectorAll(`[data-zd="${k}"]`).forEach(e => e.style.background = ZC[z]);
+  return z;
+}
+paintIcons();
+const st = { hr: 96, resp: 19, skin: 33.6, core: 37.55, gsr: 8.2, rssi: -90, rssiSuit: -93, co2: 900, o2: 20.7, air: 24.2, vent: 21.0, rh: 52, pm: 6 };
+const zs = {};
+for (const k in st) if (RANGES[k]) zs[k] = 'good';
+const hist = { hr: [], resp: [], core: [], rssi: [], co2: [], psi: [], air: [], rh: [], pm: [] };
+for (let i = 0; i < 80; i++) hist.hr.push(88 + 10 * Math.sin(i / 9) + (Math.random() - .5) * 6);
+for (let i = 0; i < 80; i++) hist.core.push(37.15 + i * .005 + (Math.random() - .5) * .03);
+for (let i = 0; i < 80; i++) hist.co2.push(780 + i * 1.5 + (Math.random() - .5) * 40);
+for (let i = 0; i < 80; i++) { hist.air.push(23.6 + i * .008 + (Math.random() - .5) * .2); hist.rh.push(50 + i * .03 + (Math.random() - .5) * 1.6); hist.pm.push(6 + (Math.random() - .5) * 3); }
+for (let i = 0; i < 80; i++) hist.psi.push(strainOf(hist.hr[i], hist.core[i]).psi);
+for (let i = 500; i < 520; i++) hist.rssi.push(rssiModel(...PATH[i]) + (Math.random() - .5) * 6);
+const avg = a => { const v = a.filter(x => x != null); return v.reduce((s, x) => s + x, 0) / (v.length || 1); };
+const push = (k, v, n = 80) => { hist[k].push(v); if (hist[k].length > n) hist[k].shift(); };
+const setTxt = (id, v) => document.getElementById(id).textContent = v;
+const setHtml = (id, v) => document.getElementById(id).innerHTML = v;
+let walkSec = 42 * 60 + 17;
+
+/* ============ wrist board packet ============ */
+function wristPacket() {
+  const d = DEV.wrist;
+  d.sent++;
+  if (mode === 'wristlost' || Math.random() < .012) { push('hr', null); push('core', null); push('rssi', null, 60); refresh(); return; }
+  d.got++; d.last = now(); d.battery = Math.max(0, d.battery - .01);
+  if (idx < PATH.length - 1) idx++;
+  const j = Math.max(0, idx - 4), slope = (ELEV[idx] - ELEV[j]) / Math.max(1, CUM[idx] - CUM[j]);
+  st.hr += ((92 + slope * 260) - st.hr) * .15 + (Math.random() - .5) * 4;
+  st.resp += ((18 + slope * 40) - st.resp) * .15 + (Math.random() - .5) * 1.2;
+  const heat = mode === 'heat';
+  if (heat) { st.hr += .9; st.core = Math.min(39, st.core + .035); }
+  else st.core = st.core < 38.05 ? st.core + .004 + (Math.random() - .5) * .006 : 37.55;
+  st.skin += (33.8 - st.skin) * .05 + (Math.random() - .5) * .12;
+  st.gsr = clamp(st.gsr + (9 + (st.core - 37.5) * 6 - st.gsr) * .08 + (Math.random() - .5) * .5, .5, 29);
+  st.rssi = rssiModel(...PATH[idx]) + (Math.random() - .5) * 6;
+
+  const hrOk = mode !== 'hrstale';
+  for (const k in d.fresh) if (k !== 'hr' || hrOk) d.fresh[k] = now();
+  if (hrOk) zs.hr = setK('hr', st.hr);
+  zs.resp = setK('resp', st.resp); zs.skin = setK('skin', st.skin); zs.core = setK('core', st.core);
+  zs.gsr = setK('gsr', st.gsr); zs.rssi = setK('rssi', st.rssi);
+  push('psi', hrOk ? strainOf(st.hr, st.core).psi : null);
+  push('hr', hrOk ? st.hr : null); push('resp', st.resp); push('core', st.core); push('rssi', st.rssi, 60);
+
+  setTxt('hrAvg', 'avg ' + avg(hist.hr).toFixed(0) + ' bpm');
+  setTxt('respAvg', `Average ${avg(hist.resp).toFixed(0)} br/min over 2 minutes`);
+  const c0 = hist.core.find(v => v != null) ?? st.core, dc = st.core - c0;
+  setTxt('coreTrend', `${dc >= 0 ? 'up' : 'down'} ${Math.abs(dc).toFixed(2)} °C`);
+  const [x, y] = PATH[idx], dist = Math.hypot(x, y);
+  setHtml('walked', fmt(CUM[idx] / 1000, 2));
+  setTxt('steps', Math.round(CUM[idx] / .71).toLocaleString());
+  setHtml('fromBase', fmt(dist / 1000, 2));
+  const per = Math.max(1, Math.floor(idx / 12)), vals = [];
+  for (let k = 11; k >= 0; k--) { const a = Math.max(0, idx - (k + 1) * per), b = Math.max(0, idx - k * per); vals.push(CUM[b] - CUM[a]); }
+  const mx = Math.max(...vals) || 1;
+  const barsHtml = vals.map(v => `<i title="${Math.round(v)} m"><b style="height:${Math.max(8, v / mx * 100)}%"></b></i>`).join('');
+  setHtml('bars', barsHtml);
+  setTxt('lat', (19.4123 + y / 111320).toFixed(5) + '°');
+  setTxt('lon', (-155.4602 + x / (111320 * Math.cos(19.41 * Math.PI / 180))).toFixed(5) + '°');
+  setTxt('elev', Math.round(ELEV[idx]) + ' m');
+  drawProfile();
+  refresh();
+}
+
+/* ============ suit board packet ============ */
+function suitPacket() {
+  const d = DEV.suit;
+  if (!d.seen) return;
+  d.sent++;
+  if (mode === 'suitlost' || Math.random() < .015) { for (const k of ['co2', 'air', 'rh', 'pm']) push(k, null); refresh(); return; }
+  d.got++; d.last = now(); d.battery = Math.max(0, d.battery - .015);
+  for (const k in d.fresh) d.fresh[k] = now();
+  const work = clamp((st.hr - 80) / 40, 0, 1);
+  const co2Target = mode === 'co2' ? 7000 : 850 + work * 500;
+  st.co2 += (co2Target - st.co2) * (mode === 'co2' ? .04 : .1) + (Math.random() - .5) * 40;
+  st.o2 = 20.8 - (st.co2 - 400) / 20000 + (Math.random() - .5) * .05;
+  st.air += ((23.5 + work * 3) - st.air) * .05 + (Math.random() - .5) * .1;
+  st.vent += (20.8 - st.vent) * .05 + (Math.random() - .5) * .08;
+  st.rh += ((55 + work * 12) - st.rh) * .04 + (Math.random() - .5) * .8;
+  st.pm = clamp(st.pm + (6 - st.pm) * .1 + (Math.random() - .5) * 1.5, 0, 100);
+  st.rssiSuit = st.rssi - 3 + (Math.random() - .5) * 4;
+  zs.co2 = setK('co2', st.co2); zs.o2 = setK('o2', st.o2); zs.air = setK('air', st.air); zs.rh = setK('rh', st.rh); zs.pm = setK('pm', st.pm);
+  push('co2', st.co2); push('air', st.air); push('rh', st.rh); push('pm', st.pm);
+  const c0 = hist.co2.find(v => v != null) ?? st.co2, dc = st.co2 - c0;
+  setTxt('co2Trend', `${dc >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(dc))} ppm`);
+  setTxt('vent', `Vent loop ${st.vent.toFixed(1)} °C`);
+  refresh();
+}
+
+/* ============ status: runs on every packet and twice a second ============ */
+
+const SHORT = { hr: 'Heart rate', resp: 'Respiration', skin: 'Skin', core: 'Core', gsr: 'Sweat', rssi: 'Link', co2: 'CO2', o2: 'O2', air: 'Air temp', rh: 'Humidity', pm: 'Particulates' };
+const BIO = ['hr', 'resp', 'skin', 'core', 'gsr', 'rssi'], ENV = ['co2', 'o2', 'air', 'rh', 'pm'];
+let state = {};
+function sensorState(k) {
+  const d = DEVOF(k), t = now();
+  if (!d.seen) return 'missing';
+  if (t - d.last > SETTINGS.lostAfter) return 'lost';
+  if (t - d.fresh[k] > SETTINGS.staleAfter) return 'stale';
+  return 'ok';
+}
+function refresh() {
+  const t = now();
+  for (const key in DEV) { const d = DEV[key]; d.age = t - d.last; d.lost = d.seen && d.age > SETTINGS.lostAfter; d.loss = (1 - d.got / d.sent) * 100; }
+  state = {};
+  for (const k of BIO.concat(ENV)) state[k] = sensorState(k);
+
+  // shared cards: each reading greys out on its own; the pill shows the worst of them
+  document.querySelectorAll('#bento [data-m]').forEach(el => {
+    const k = el.dataset.m, s = state[k], age = el.querySelector(':scope > .age');
+    el.classList.toggle('stale', s !== 'ok');
+    if (age && s !== 'ok') age.textContent = s === 'missing' ? '' : `${s === 'lost' ? 'No packets' : 'Stale'}, last reading ${fmtAge(t - DEVOF(k).fresh[k])} ago`;
+  });
+  for (const id in GROUPS) {
+    const ks = GROUPS[id], pill = document.querySelector(`#${id} .pill`), ok = ks.filter(k => state[k] === 'ok');
+    const worst = ok.some(k => zs[k] === 'bad') ? 'bad' : ok.some(k => zs[k] === 'warn') ? 'warn' : 'good';
+    if (!ok.length) { pill.dataset.s = 'stale'; pill.textContent = state[ks[0]] === 'lost' ? 'No packets' : 'Sensor stale'; }
+    else if (worst === 'good' && ok.length < ks.length) { pill.dataset.s = 'stale'; pill.textContent = `${ks.length - ok.length} stale`; }
+    else { pill.dataset.s = worst; pill.textContent = LABEL[worst]; }
+  }
+  renderStrain(t);
+  renderMatrix(document.getElementById('matrix2'), hist.rssi.slice(-12), RANGES.rssi, 4);
+  drawTrend(document.getElementById('t-hr'), hist.hr, RANGES.hr, 8);
+  drawTrend(document.getElementById('t-core'), hist.core, RANGES.core, .15);
+  drawTrend(document.getElementById('t-co2'), hist.co2, RANGES.co2, 150);
+  drawTrend(document.getElementById('t-air'), hist.air, RANGES.air, .5, { dot: false });
+  drawTrend(document.getElementById('t-rh'), hist.rh, RANGES.rh, 3, { dot: false });
+  drawTrend(document.getElementById('t-pm'), hist.pm, RANGES.pm, 2, { dot: false });
+
+  const W = DEV.wrist, S = DEV.suit;
+  const keys = BIO.concat(S.seen ? ENV : []);
+  if (state.psi === 'ok') keys.unshift('psi');
+
+  const h = document.getElementById('headline'), why = document.getElementById('why');
+  const staleK = keys.filter(k => state[k] === 'stale');
+  const off = keys.filter(k => state[k] === 'ok' && zs[k] !== 'good');
+  // worst first; on the Biometric or Environment tab, that tab's metrics come first
+  const inView = k => currentView === 'env' ? ENV.includes(k) : currentView === 'bio' ? BIO.includes(k) : true;
+  off.sort((a, b) => (zs[b] === 'bad') - (zs[a] === 'bad') || inView(b) - inView(a));
+  h.dataset.s = W.lost || S.lost ? 'lost' : off.length ? zs[off[0]] : '';
+  if (W.lost) {
+    h.textContent = `No data from the wrist board for ${fmtAge(W.age)}.`;
+    why.textContent = 'Biometrics and position are the last ones received.' + (S.seen && !S.lost ? ' The suit board is still reporting.' : '');
+  } else if (S.lost) {
+    h.textContent = `No data from the suit board for ${fmtAge(S.age)}.`;
+    why.textContent = 'Suit air readings are the last ones received. The wrist board is still reporting.';
+  } else if (off.length) {
+    const k = off[0], high = (k === 'psi' ? psiNow : st[k]) > goodOf(RANGES[k])[1];
+    if (k === 'psi') {
+      const sp = strainOf(st.hr, st.core);
+      h.textContent = `${STRAIN_WORD(psiNow)} strain, ${sp.heat > sp.heart ? 'mostly heat' : 'mostly effort'}.`;
+      why.textContent = `Heart rate ${Math.round(st.hr)} bpm, core ${st.core.toFixed(1)} °C. Consider a rest stop.` + (off.length > 1 ? ` ${off.length - 1} more to watch.` : '');
+    } else h.textContent = `${METRICS[k].name} ${zs[k] === 'bad' ? (high ? 'too high' : 'too low') : (high ? 'trending high' : 'trending low')}.`;
+    if (k !== 'psi') why.textContent = k === 'co2' ? 'Suit ventilation may be falling behind.' + (off.length > 1 ? ` ${off.length - 1} more to watch.` : '')
+      : off.length > 1 ? `${off.length - 1} more to watch.` : 'Everything else nominal.';
+  } else if (staleK.length) {
+    h.textContent = `${METRICS[staleK[0]].name} sensor stale.`;
+    why.textContent = 'Packets are still arriving, but the sensor says its reading isn\'t fresh.';
+  } else {
+    h.textContent = S.seen ? 'Vitals and suit air nominal.' : 'All vitals nominal.';
+    why.textContent = S.seen ? '' : 'Suit environment board not seen yet, so only biometrics are shown.';
+  }
+
+  const batt = d => `<span class="batt"><b><i style="width:calc(${d.battery}% - 3px)"></i></b>${Math.round(d.battery)} %</span>`;
+  const ageCls = d => d.lost ? 'bad' : d.age > 3 ? 'warn' : '';
+  const lossCls = d => d.loss > 10 ? 'bad' : d.loss > 3 ? 'warn' : '';
+  setHtml('devrows', ['wrist', 'suit'].map(key => {
+    const d = DEV[key], led = !d.seen ? 'none' : d.lost ? 'lost' : '';
+    if (!d.seen) return `<b><i class="led none"></i>${d.name}</b><span>Not seen yet</span><span></span><span></span>`;
+    return `<b><i class="led ${led}"></i>${d.name}</b><span class="${ageCls(d)}">${d.lost ? 'No packets, ' + fmtAge(d.age) : fmtAge(d.age) + ' ago'}</span><span class="${lossCls(d)}">${d.loss.toFixed(1)} % lost</span>${batt(d)}`;
+  }).join(''));
+  document.getElementById('c-boards').classList.toggle('alarm', W.lost || S.lost);
+  renderDevices();
+}
+
+/* ============ strain score (top box) ============ */
+const GROUPS = { 'ov-cardio': ['hr', 'resp'], 'ov-heat': ['core', 'skin', 'gsr'], 'ov-air': ['co2', 'o2', 'air', 'rh', 'pm'],
+  'b-cardio': ['hr', 'resp'], 'b-heat': ['core', 'skin', 'gsr'], 'e-air': ['co2', 'o2'], 'e-comfort': ['air', 'rh', 'pm'] };
+let psiNow = 0;
+function renderStrain(t) {
+  const el = document.getElementById('strain');
+  const ok = state.hr === 'ok' && state.core === 'ok';
+  state.psi = ok ? 'ok' : 'stale';
+  el.classList.toggle('stale', !ok);
+  const sp = strainOf(st.hr, st.core);
+  psiNow = sp.psi; zs.psi = zoneOf(RANGES.psi, psiNow);
+  setHtml('psi', fmt(psiNow, 1));
+  setHtml('pips', Array.from({ length: 10 }, (_, i) => {
+    const fill = clamp(psiNow - i, 0, 1), c = ZCD[zoneOf(RANGES.psi, i + .5)];
+    return `<i><b style="width:${fill * 100}%;background:${c}"></b></i>`;
+  }).join(''));
+  if (!ok) { setTxt('sword', 'Needs heart rate and core temp'); return; }
+  // direction: last 30 s against two minutes ago
+  const v = hist.psi.filter(x => x != null), a = avg(v.slice(0, 20)), b = avg(v.slice(-20)), d = b - a;
+  const dir = d > .3 ? 'rising' : d < -.3 ? 'easing' : 'steady';
+  setHtml('sword', `<b>${STRAIN_WORD(psiNow)}, ${dir}</b> · effort ${sp.heart.toFixed(1)}, heat ${sp.heat.toFixed(1)}`);
+}
+
+/* ============ device cards ============ */
+const RENDER = {
+  wrist: `<svg viewBox="0 0 160 120"><rect x="60" y="0" width="40" height="120" rx="16" fill="#2b302d"/>
+    <rect x="58" y="6" width="44" height="6" rx="3" fill="#3a3f3b"/><rect x="58" y="108" width="44" height="6" rx="3" fill="#3a3f3b"/>
+    <rect x="36" y="28" width="88" height="64" rx="18" fill="#e9e7de"/><rect x="48" y="40" width="64" height="40" rx="10" fill="none" stroke="#151816" stroke-opacity=".2" stroke-width="1.5"/>
+    <circle cx="80" cy="60" r="7" fill="none" stroke="#151816" stroke-width="2"/><circle cx="80" cy="60" r="2.5" fill="#ff5a36"/>
+    <circle class="ledsvg" cx="110" cy="40" r="3.5" fill="#74d39b"/></svg>`,
+  suit: `<svg viewBox="0 0 160 120"><rect x="22" y="22" width="116" height="78" rx="16" fill="#e9e7de"/>
+    ${[0, 1, 2, 3, 4].map(i => `<rect x="${38 + i * 11}" y="38" width="5" height="30" rx="2.5" fill="#151816" opacity=".75"/>`).join('')}
+    <circle cx="111" cy="52" r="13" fill="none" stroke="#151816" stroke-width="3"/><circle cx="111" cy="52" r="5" fill="#151816"/>
+    <rect x="38" y="78" width="50" height="8" rx="4" fill="#151816" opacity=".15"/>
+    <rect x="62" y="12" width="36" height="12" rx="4" fill="#3a3f3b"/>
+    <circle class="ledsvg" cx="124" cy="88" r="3.5" fill="#74d39b"/></svg>`,
+  base: `<svg viewBox="0 0 160 120"><rect x="102" y="10" width="7" height="50" rx="3.5" fill="#e9e7de"/><circle cx="105.5" cy="10" r="5" fill="#e9e7de"/>
+    <path d="M90 14 a20 20 0 0 0 0 26 M121 14 a20 20 0 0 1 0 26" fill="none" stroke="#cfc9f5" stroke-width="2" stroke-linecap="round"/>
+    <rect x="30" y="56" width="100" height="48" rx="12" fill="#e9e7de"/><rect x="42" y="70" width="40" height="6" rx="3" fill="#151816" opacity=".2"/>
+    <circle class="ledsvg" cx="112" cy="73" r="3.5" fill="#74d39b"/><circle cx="100" cy="73" r="3.5" fill="#74d39b"/></svg>`,
+};
+const SLABEL = { ok: ['good', 'Reporting'], stale: ['stale', 'Stale'], lost: ['stale', 'No packets'], missing: ['stale', 'Not seen'] };
+function renderDevices() {
+  if (currentView !== 'devices' || DEV.wrist.loss == null) return;
+  for (const key of ['wrist', 'suit']) {
+    const d = DEV[key], el = document.getElementById('d-' + key);
+    const status = !d.seen ? ['stale', 'Not seen yet'] : d.lost ? ['bad', `Link lost, ${fmtAge(d.age)}`] : ['good', 'Online'];
+    const rows = SENSORS[key].map(([n, part, k]) => {
+      const s = k ? (k === 'gps' || k === 'imu' || k === 'vent' ? (!d.seen ? 'missing' : d.lost ? 'lost' : 'ok') : state[k] || sensorState(k)) : null;
+      const [ps, pt] = s ? SLABEL[s] : ['stale', 'Not fitted'];
+      return `<div><b>${n}</b><small>${part}</small></div><span class="pill" data-s="${ps}">${pt}</span>`;
+    }).join('');
+    const stats = d.seen ? `<div class="kv">
+        <div><span class="lbl">Battery</span><span class="num">${Math.round(d.battery)}<small> %</small></span></div>
+        <div><span class="lbl">Last packet</span><span class="num">${fmtAge(d.age)}</span></div>
+        <div><span class="lbl">Packet loss</span><span class="num">${fmt(d.loss, 1)}<small> %</small></span></div>
+        <div><span class="lbl">Signal</span><span class="num">${Math.round(key === 'wrist' ? st.rssi : st.rssiSuit)}<small> dBm</small></span></div>
+        <div><span class="lbl">Firmware</span><span class="num">${d.fw}</span></div>
+      </div>` : '<p class="note">No packet from this board has reached the base yet. It will show up here on its first packet.</p>';
+    el.innerHTML = `<div class="dev"><div class="render" style="${d.seen ? '' : 'opacity:.35'}">${RENDER[key]}</div><div>
+        <div class="card-h"><div class="t">${d.name}<small>${d.role}</small></div><span class="pill" data-s="${status[0]}">${status[1]}</span></div>
+        ${stats}<div class="sensors">${rows}</div>
+        ${key === 'suit' ? '<p class="note">Sensor list and parts are from the suit team\'s project brief. Confirm with them.</p>' : ''}
+      </div></div>`;
+    const ledc = !d.seen ? '#3a3f3b' : d.lost ? '#ff6a50' : '#74d39b';
+    el.querySelectorAll('.ledsvg').forEach(l => l.setAttribute('fill', ledc));
+  }
+  const heard = ['wrist', 'suit'].filter(k => DEV[k].seen && !DEV[k].lost).length;
+  const ppm = ['wrist', 'suit'].reduce((s, k) => s + (DEV[k].seen && !DEV[k].lost ? 60 / DEV[k].period : 0), 0);
+  document.getElementById('d-base').innerHTML = `<div class="dev"><div class="render">${RENDER.base}</div><div>
+      <div class="card-h"><div class="t">Base station<small>LoRa receiver, shared by both teams</small></div><span class="pill" data-s="good">Online</span></div>
+      <div class="kv">
+        <div><span class="lbl">Power</span><span class="num" style="font-size:16px;margin-top:4px">Mains</span></div>
+        <div><span class="lbl">Boards heard</span><span class="num">${heard}<small> of 2</small></span></div>
+        <div><span class="lbl">Packets</span><span class="num">${Math.round(ppm)}<small> per min</small></span></div>
+        <div><span class="lbl">Uptime</span><span class="num">${fmtDur(walkSec + 3600)}</span></div>
+      </div>
+      <p class="note">One radio receives both boards' packets. Each packet carries its board's ID, so the monitor can tell them apart.</p>
+    </div></div>`;
+}
+
+/* ============ views ============
+   One page, four arrangements of the same cards. Each entry: [card id, columns, wide?].
+   Wide cards show their trend; compact ones only the gauge. */
+const LAYOUT = {
+  overview: [['c-hero', 2], ['ov-cardio', 1], ['ov-heat', 1], ['ov-envempty', 2, 0, 'nosuit'], ['ov-air', 2, 0, 'suit'], ['b-move', 2], ['c-boards', 2]],
+  bio: [['c-hero', 2], ['b-cardio', 2], ['b-heat', 2], ['b-move', 2], ['c-boards', 2]],
+  env: [['c-hero', 2], ['ov-envempty', 2, 0, 'nosuit'], ['e-air', 2, 0, 'suit'], ['e-comfort', 2, 0, 'suit'], ['b-move', 2], ['c-boards', 2]],
+  devices: [['c-hero', 2], ['d-wrist', 2], ['d-suit', 2], ['d-base', 2], ['b-move', 2], ['c-boards', 2]],
+};
+const JOINS = {
+  overview: [{ a: 'ov-cardio', b: 'ov-heat' }, { a: 'b-move', b: 'c-boards' }],
+  bio: [{ a: 'b-cardio', b: 'b-heat' }, { a: 'b-move', b: 'c-boards' }],
+  env: [{ a: 'e-air', b: 'e-comfort' }, { a: 'b-move', b: 'c-boards' }],
+  devices: [{ a: 'd-wrist', b: 'd-suit' }, { a: 'd-suit', b: 'd-base' }, { a: 'b-move', b: 'c-boards' }],
+};
+let currentView = load('rm.view', 'overview');
+if (!LAYOUT[currentView]) currentView = 'overview';
+const bento = document.getElementById('bento');
+function applyView() {
+  const suit = DEV.suit.seen;
+  const list = LAYOUT[currentView].filter(([, , , cond]) => !cond || (cond === 'suit') === suit);
+  bento.querySelectorAll('.card').forEach(c => {
+    const i = list.findIndex(e => e[0] === c.id);
+    c.style.display = i < 0 ? 'none' : '';
+    if (i < 0) return;
+    c.style.order = i;
+    c.style.gridColumn = `span ${list[i][1]}`;
+    c.classList.toggle('is-wide', !!list[i][2]);
+  });
+  document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === currentView));
+  save('rm.view', currentView);
+  document.getElementById('mid').scrollTop = 0;
+  renderDevices();
+  requestAnimationFrame(runJoins);
+}
+const MID = document.getElementById('mid'), FOOT = document.getElementById('foot');
+const runJoins = () => { [MID, FOOT].forEach(c => layoutJoins(c, JOINS[currentView].filter(j => c.contains(document.getElementById(j.a))))); fadeMid(); };
+const fadeMid = () => MID.classList.toggle('more', MID.scrollHeight - MID.scrollTop - MID.clientHeight > 2);
+MID.addEventListener('scroll', fadeMid, { passive: true });
+document.querySelectorAll('#views button').forEach(b => b.addEventListener('click', () => { currentView = b.dataset.v; applyView(); refresh(); }));
+document.querySelectorAll('[data-go="devices"]').forEach(b => b.addEventListener('click', () => { currentView = 'devices'; applyView(); refresh(); }));
+
+/* ============ map ============ */
+function drawLive(tms) {
+  const lv = document.getElementById('live'), ctx = lv.getContext('2d'), lost = DEV.wrist.lost;
+  const dpr = lv.width / view.w;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, view.w, view.h);
+  drawRings(ctx, view);
+  strokePath(ctx, view, PATH);
+  ctx.strokeStyle = 'rgba(232,228,214,.14)'; ctx.setLineDash([2, 6]); ctx.lineWidth = 1.4; ctx.stroke(); ctx.setLineDash([]);
+  const [ex, ey] = toScr(view, ...PATH[idx]), [sx0, sy0] = toScr(view, ...PATH[0]);
+  const grad = ctx.createLinearGradient(sx0, sy0, ex, ey);
+  grad.addColorStop(0, 'rgba(255,90,54,.25)'); grad.addColorStop(1, lost ? 'rgba(255,90,54,.5)' : 'rgba(255,90,54,1)');
+  ctx.save();
+  ctx.shadowColor = 'rgba(255,90,54,.6)'; ctx.shadowBlur = lost ? 0 : 12;
+  strokePath(ctx, view, PATH, 0, idx);
+  ctx.strokeStyle = grad; ctx.lineWidth = 2.6; ctx.lineJoin = ctx.lineCap = 'round'; ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = '#ff5a36';
+  let next = 200;
+  for (let i = 0; i <= idx; i++) if (CUM[i] >= next) { const [px, py] = toScr(view, ...PATH[i]); ctx.beginPath(); ctx.arc(px, py, 2.6, 0, 7); ctx.fill(); next += 200; }
+  const [bx, by] = toScr(view, 0, 0);
+  ctx.setLineDash([6, 6]); ctx.strokeStyle = lost ? 'rgba(143,145,138,.6)' : 'rgba(207,201,245,.7)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
+  const d = Math.hypot(...PATH[idx]), mx = (bx + ex) / 2, my = (by + ey) / 2, lbl = (d / 1000).toFixed(2) + ' km';
+  ctx.font = `600 12px ${MAPFONT}`;
+  const tw = ctx.measureText(lbl).width;
+  roundRect(ctx, mx - tw / 2 - 10, my - 12, tw + 20, 24, 12); ctx.fillStyle = lost ? '#3a3f3b' : '#cfc9f5'; ctx.fill();
+  ctx.fillStyle = lost ? '#ecebe4' : '#1d1a33'; ctx.fillText(lbl, mx - tw / 2, my + 4);
+  drawBase(ctx, view);
+  drawAstronaut(ctx, ex, ey, tms, lost ? `Last known, ${fmtAge(DEV.wrist.age)} ago` : 'Crew 1', lost ? 'lost' : 'live');
+  requestAnimationFrame(drawLive);
+}
+function drawProfile() {
+  const svg = document.getElementById('prof'), W = 400, H = 80;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const lo = Math.min(...ELEV) - 10, hi = Math.max(...ELEV) + 10, total = CUM.at(-1);
+  const X = i => CUM[i] / total * W, Y = i => H - 6 - (ELEV[i] - lo) / (hi - lo) * (H - 14);
+  let full = '', done = '';
+  for (let i = 0; i < PATH.length; i += 3) full += `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(i).toFixed(1)}`;
+  for (let i = 0; i <= idx; i += 3) done += `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(i).toFixed(1)}`;
+  done += `L${X(idx)},${Y(idx)}`;
+  svg.innerHTML = `
+    <defs><linearGradient id="pf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a36" stop-opacity=".35"/><stop offset="1" stop-color="#ff5a36" stop-opacity="0"/></linearGradient></defs>
+    <path d="${full}" fill="none" stroke="rgba(232,228,214,.25)" stroke-width="1" stroke-dasharray="2 4" vector-effect="non-scaling-stroke"/>
+    <path d="${done}L${X(idx)},${H}L0,${H}Z" fill="url(#pf)"/>
+    <path d="${done}" fill="none" stroke="#ff5a36" stroke-width="1.8" vector-effect="non-scaling-stroke"/>
+    <line x1="${X(idx)}" x2="${X(idx)}" y1="0" y2="${H}" stroke="rgba(232,228,214,.4)" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+  let gain = 0; for (let i = 1; i <= idx; i++) gain += Math.max(0, ELEV[i] - ELEV[i - 1]);
+  setTxt('gain', `${Math.round(gain)} m climbed`);
+  setTxt('climbed', Math.round(gain));
+  setTxt('profNow', `${(CUM[idx] / 1000).toFixed(2)} km, ${Math.round(ELEV[idx])} m`);
+}
+setInterval(() => { walkSec++; setTxt('met', fmtDur(walkSec)); }, 1000);
+
+/* ============ boot ============ */
+{ const ro = new ResizeObserver(runJoins); [bento, MID, FOOT].forEach(e => ro.observe(e)); }
+document.fonts && document.fonts.ready.then(runJoins);
+relayoutMap();
+applyView();
+wristPacket();
+suitPacket();
+requestAnimationFrame(drawLive);
+setInterval(wristPacket, DEV.wrist.period * 1000);
+setInterval(suitPacket, DEV.suit.period * 1000);
+setInterval(refresh, 500);
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(relayoutMap, 120); });
+document.fonts && document.fonts.ready.then(relayoutMap);
+</script>
+</body>
+</html>

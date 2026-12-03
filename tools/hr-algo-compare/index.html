@@ -127,10 +127,56 @@ th { color: var(--ink2); font-weight: 500; position: sticky; top: 0; background:
   .two { grid-template-columns: 1fr; }
   .tiles { grid-template-columns: 1fr 1fr; }
 }
+
+/* Side menu: same markup in the Overview, RF, HR and HR compare pages */
+.icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.app-header #btnMenu { display: inline-flex; align-items: center; background: none; box-shadow: none; padding: 7px 2px; }
+.drawer {
+  position: fixed; top: 0; bottom: 0; left: 0; z-index: 4000; width: min(280px, 82vw);
+  display: flex; flex-direction: column; gap: 2px;
+  padding: calc(env(safe-area-inset-top) + 10px) 12px 16px;
+  background: var(--surface); border-right: 1px solid var(--rule); box-shadow: var(--shadow);
+  transform: translateX(-100%); visibility: hidden; transition: transform .2s ease, visibility .2s;
+}
+.drawer.open { transform: none; visibility: visible; }
+.drawer-backdrop {
+  position: fixed; inset: 0; z-index: 3999; background: rgba(0, 0, 0, .45);
+  opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+.drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 8px; }
+.drawer-title { font-size: 15px; font-weight: 700; color: var(--ink); }
+.drawer-close {
+  display: inline-flex; align-items: center; justify-content: center; padding: 6px; min-height: 0;
+  background: none; box-shadow: none; border: 0; color: var(--ink2); cursor: pointer;
+}
+.drawer-section { margin: 10px 4px 4px; font-size: 12px; font-weight: 500; color: var(--ink3); }
+.drawer-link {
+  position: relative; display: flex; align-items: center; gap: 10px; padding: 9px 10px;
+  border-radius: 6px; color: var(--ink); text-decoration: none;
+}
+.drawer-link:hover, .drawer-link.current { background: var(--hover); }
+.drawer-link.current::after {
+  content: ""; position: absolute; right: 12px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
+  border-radius: 50%; background: var(--ink);
+}
+.drawer-link .icon { color: var(--ink2); }
+.drawer-link b { display: block; font-size: 14px; font-weight: 600; }
+.drawer-link small { display: block; font-size: 12px; color: var(--ink2); }
 </style>
 </head>
 <body>
+<!-- Icons: Lucide (https://lucide.dev), ISC license. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16" /> <path d="M4 12h16" /> <path d="M4 19h16" /></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol>
+<symbol id="i-layout-dashboard" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1" /> <rect width="7" height="5" x="14" y="3" rx="1" /> <rect width="7" height="9" x="14" y="12" rx="1" /> <rect width="7" height="5" x="3" y="16" rx="1" /></symbol>
+<symbol id="i-radio" viewBox="0 0 24 24"><path d="M16.247 7.761a6 6 0 0 1 0 8.478" /> <path d="M19.075 4.933a10 10 0 0 1 0 14.134" /> <path d="M4.925 19.067a10 10 0 0 1 0-14.134" /> <path d="M7.753 16.239a6 6 0 0 1 0-8.478" /> <circle cx="12" cy="12" r="2" /></symbol>
+<symbol id="i-heart-pulse" viewBox="0 0 24 24"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" /> <path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" /></symbol>
+<symbol id="i-git-compare" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3" /> <circle cx="6" cy="6" r="3" /> <path d="M13 6h3a2 2 0 0 1 2 2v7" /> <path d="M11 18H8a2 2 0 0 1-2-2V9" /></symbol>
+</svg>
 <header class="app-header">
+  <button id="btnMenu" title="Menu" aria-label="Menu" aria-expanded="false" aria-controls="sideMenu"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
   <h1 class="app-title">HR algorithm compare</h1>
   <span class="pill" id="conn">Not connected</span>
   <span class="pill" id="pillTime">0:00</span>
@@ -1205,6 +1251,37 @@ const qs = new URLSearchParams(location.search);
 if (qs.get('csv')) fetch(qs.get('csv')).then(r => r.ok ? r.text() : Promise.reject(r.status)).then(t => loadCsvText(t, qs.get('csv').split('/').pop()))
   .catch(e => toast('Could not load ' + qs.get('csv') + ': ' + e));
 if (!navigator.serial) setConn('USB needs Chrome or Edge', 'warn');
+</script>
+<!-- Side menu (same in the Overview, RF, HR and HR compare pages) -->
+<div class="drawer-backdrop" id="menuBackdrop"></div>
+<nav class="drawer" id="sideMenu" aria-label="Pages">
+  <div class="drawer-head">
+    <span class="drawer-title">Menu</span>
+    <button class="drawer-close" id="btnMenuClose" title="Close menu" aria-label="Close menu"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="drawer-section">Dev Pages</div>
+    <a class="drawer-link" href="../overview/"><svg class="icon" aria-hidden="true"><use href="#i-layout-dashboard"/></svg><span><b>Overview</b><small>HR, skin temp, GSR</small></span></a>
+    <a class="drawer-link" href="../lora-range/"><svg class="icon" aria-hidden="true"><use href="#i-radio"/></svg><span><b>RF</b><small>LoRa range test</small></span></a>
+    <a class="drawer-link" href="../hr-testing/"><svg class="icon" aria-hidden="true"><use href="#i-heart-pulse"/></svg><span><b>HR</b><small>PPG monitor</small></span></a>
+    <a class="drawer-link current" href="../hr-compare/" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-git-compare"/></svg><span><b>HR compare</b><small>Spectral vs. classic algorithm</small></span></a>
+</nav>
+<script>
+(function () {
+  const menu = document.getElementById('sideMenu'), backdrop = document.getElementById('menuBackdrop');
+  const btn = document.getElementById('btnMenu');
+  function setMenu(open) {
+    menu.classList.toggle('open', open); backdrop.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', String(open));
+    menu.inert = !open;
+    // Focus after the slide-in starts; the panel is still visibility:hidden on this frame.
+    if (open) setTimeout(() => menu.querySelector('.drawer-link.current, .drawer-link').focus(), 60); else btn.focus();
+  }
+  menu.inert = true;
+  btn.addEventListener('click', () => setMenu(!menu.classList.contains('open')));
+  backdrop.addEventListener('click', () => setMenu(false));
+  document.getElementById('btnMenuClose').addEventListener('click', () => setMenu(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.classList.contains('open')) setMenu(false); });
+})();
 </script>
 </body>
 </html>

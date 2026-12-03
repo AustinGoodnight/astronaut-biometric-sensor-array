@@ -1,9 +1,10 @@
 # Wrist POC (Zephyr, XIAO nRF52840)
 
 Proof-of-concept wrist firmware on Nordic's nRF Connect SDK (Zephyr). It
-reads heart rate (MAX30101 on I2C1) and skin resistance (ADC on AIN0/D0),
-then sends a 15-byte packet over BLE (Nordic UART Service, advertised as
-`Wrist-POC`) to the overview dashboard.
+reads heart rate (MAX30101 on I2C1), skin resistance (ADC on AIN0/D0) and skin
+temperature (MAX30205), estimates respiration rate from the PPG and core
+temperature / PSI from heart rate, then sends a 15-byte packet over BLE (Nordic UART
+Service, advertised as `Wrist-POC`) to the overview dashboard.
 
 ## Which board do I have?
 
@@ -59,6 +60,8 @@ Board: XIAO Sense build, motion removal ON
 | `src/max/classic_hr.c` | Classic heart rate (autocorrelation, still wrist only) |
 | `src/max/bandpass.h` | The 0.7-3.5 Hz filter every path shares |
 | `src/max/bench.c` | USB bench protocol for the testing pages (commands and `raw,`/`mc,`/`status:` lines) |
+| `src/vitals/resp.c` | Respiration rate from the PPG (and IMU): beat detection, baseline / amplitude / timing series, combined estimate, motion gate. Plain C, also built on a PC by the tests |
+| `src/vitals/ectemp.c` | Core temperature from heart rate (ECTemp Kalman filter) and PSI, once a minute. Plain C |
 | `src/persp/` | Skin resistance (ADC) |
 | `src/ble/` | BLE advertising and NUS |
 | `src/motion/` | IMU access for motion removal (Sense only, see below) |
@@ -85,3 +88,28 @@ The spectral heart rate uses it to find the arm's motion rhythms and notch them
 out of the PPG spectrum (see `src/max/spectral_hr.c`). On the plain board
 `motion_available()` is always false and the code compiles to nothing, so the
 spectral tracker just skips motion removal.
+
+## Respiration, core temperature and PSI
+
+`src/vitals/` holds the derived vitals. They're tested with the
+[vitals page](../../vitals-algo) (live, or on recordings) and with the host tests in
+[devices/biometric-wrist/tests/vitals](../../../devices/biometric-wrist/tests/vitals),
+which replay a CSV through the C and the page's JavaScript and fail if they differ.
+[vitals.js](../../vitals-algo/vitals.js) describes every step.
+
+- **Respiration** (`resp.c`) gets every PPG sample from `hr_main.c`: slot 1, slot 2 when
+  it's a different LED, and the accelerometer and gyro on the Sense. Once a second it
+  estimates the rate over the last 32 s. The published value goes into the BLE packet's
+  respiration field, with its "active" flag set only while there is a reading.
+  There's no reading while the wrist moves (the Sense's IMU decides that), and none
+  with too few or too irregular beats. The plain board has no IMU, so nothing gates
+  motion there and readings during movement are unreliable.
+- **Core temperature and PSI** (`ectemp.c`) get the published heart rate once a second
+  and update once a minute. The PSI baseline is the first 3 minutes with a heart rate,
+  or the 3 minutes after the bench `B` command. They aren't in the BLE packet yet: that
+  needs a protocol change ([docs/protocol.md](../../../docs/protocol.md)).
+
+In bench mode the status line ends with `rr= rrw= ct= psi=`, a `vitals:` line comes
+once a minute and an `aux:` line every 2 s with the skin readings (format in
+`src/max/bench.h`). The Sense build turns the gyro on at 104 Hz / ±125 dps for the
+respiration estimate (`boards/xiao_ble_nrf52840_sense.conf`).

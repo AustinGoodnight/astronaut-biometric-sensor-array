@@ -13,6 +13,8 @@ target_sources(app PRIVATE
     src/max/classic_hr.c
     src/max/spectral_hr.c
     src/skin-temp/max30205.c
+    src/vitals/resp.c
+    src/vitals/ectemp.c
 )
 
 # IMU / motion cancelling: Sense board only (xiao_ble/nrf52840/sense).

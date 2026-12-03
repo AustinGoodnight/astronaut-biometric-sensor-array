@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RF Coverage</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+.topbar h1 { margin: 0; font-size: 26px; font-weight: 400; letter-spacing: -.03em; }
+.hero { padding: 22px; }
+.hero h2 { margin: 4px 0 6px; font-size: clamp(26px, 2.4vw, 34px); font-weight: 400; letter-spacing: -.03em; line-height: 1.08; }
+.hero p { margin: 0 0 18px; color: var(--on-dark-2); font-size: 13px; max-width: 52ch; }
+.stats { display: grid; grid-template-columns: repeat(4, auto); gap: 8px 28px; justify-content: start; }
+.stats div { display: flex; flex-direction: column; gap: 4px; }
+.stats .num { font-size: 24px; }
+
+.scatter { position: relative; height: 220px; margin-top: 14px; }
+.scatter svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.scatter .yl { position: absolute; left: 0; font-size: 11px; color: var(--ink-3); transform: translateY(-120%); }
+.scatter .xl { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-3); position: absolute; left: 0; right: 0; bottom: -20px; }
+.byd { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; margin-top: 34px; }
+.byd div { border-radius: 10px; padding: 8px; background: var(--cream-2); }
+.byd b { display: block; font-weight: 600; font-size: 12px; }
+.byd span { font-size: 11.5px; color: var(--ink-2); }
+.byd i { display: block; height: 4px; border-radius: 2px; margin-top: 6px; }
+
+.walks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.walks button { all: unset; cursor: pointer; padding: 7px 12px; border-radius: 999px; font-size: 13px; background: var(--cream-2); color: var(--ink-2); }
+.walks button[aria-pressed="true"] { background: var(--ink); color: var(--cream); }
+.walks button:disabled { opacity: .35; cursor: default; text-decoration: line-through; }
+.walks .ctl { margin-left: auto; display: flex; gap: 6px; }
+.walks .ctl button { background: transparent; text-decoration: underline; text-underline-offset: 3px; padding: 7px 4px; }
+
+.ramp { height: 10px; border-radius: 5px; margin-top: 14px; background: linear-gradient(90deg, #ff6a50, #f2b84b 50%, #74d39b); }
+.rampl { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--on-dark-2); margin-top: 6px; }
+.legend { display: grid; gap: 10px; margin-top: 16px; font-size: 13px; color: var(--on-dark-2); }
+.legend div { display: flex; align-items: center; gap: 12px; }
+.legend svg { width: 40px; height: 22px; flex: none; }
+
+.tip { position: fixed; z-index: 25; pointer-events: none; padding: 10px 12px; font-size: 12.5px; display: none; min-width: 170px; }
+.tip b { display: block; font-size: 18px; font-weight: 400; font-family: var(--num-font); margin-bottom: 4px; }
+.tip span { display: block; color: var(--on-dark-2); }
+</style>
+</head>
+<body class="fixed">
+
+<div class="map" id="map">
+  <canvas id="terrain"></canvas>
+  <canvas id="heat"></canvas>
+</div>
+<div class="overlay">
+  <div class="scale"><span class="lbl" id="scaleLbl">200 m</span><i id="scaleBar"></i></div>
+</div>
+<div class="tip glass" id="tip"></div>
+
+<main class="panel" id="panel">
+  <div class="topbar"><h1>Coverage</h1><div class="seg" id="board"><button data-b="wrist">Wrist board</button><button data-b="suit">Suit board</button></div></div>
+  <div class="bento" id="bento">
+    <svg class="joins"></svg>
+    <section class="card dark span2 hero">
+      <span class="lbl" id="heroLbl">Every reading from the walks below, placed where it was taken</span>
+      <h2 id="headline">--</h2>
+      <p id="why"></p>
+      <div class="stats">
+        <div><span class="lbl">Readings</span><span class="num" id="sN">--</span></div>
+        <div><span class="lbl">Packet loss</span><span class="num" id="sLoss">--</span></div>
+        <div><span class="lbl">Weakest</span><span class="num" id="sMin">--</span></div>
+        <div><span class="lbl">Furthest out</span><span class="num" id="sFar">--</span></div>
+      </div>
+    </section>
+    <section class="card cream span2" id="c-scatter">
+      <div class="card-h"><div class="t">Signal against distance<small>Each dot is one reading. Grey crosses along the bottom are packets that never arrived.</small></div></div>
+      <div class="scatter" id="scatter"></div>
+      <div class="byd" id="byd"></div>
+    </section>
+    <section class="card cream span2" id="c-walks">
+      <div class="card-h"><div class="t">Walks included<small id="walksSub">Turn walks off to see how one route did</small></div><span class="lbl" id="count"></span></div>
+      <div class="walks" id="walks"></div>
+    </section>
+    <section class="card dark span2">
+      <div class="card-h"><div class="t">Reading the map<small>Base station signal strength, averaged in 50 m squares</small></div></div>
+      <div class="ramp"></div>
+      <div class="rampl"><span>-118 dBm, losing</span><span>-100</span><span>-85 dBm, strong</span></div>
+      <div class="legend">
+        <div><svg viewBox="0 0 40 22"><circle cx="12" cy="11" r="4" fill="#74d39b"/><circle cx="28" cy="11" r="8" fill="#74d39b"/></svg>Bigger dot, more readings in that square</div>
+        <div><svg viewBox="0 0 40 22"><circle cx="20" cy="11" r="6" fill="#ff6a50"/><circle cx="20" cy="11" r="9.5" fill="none" stroke="#ff6a50" stroke-width="1.5" stroke-dasharray="2 2"/></svg>Ring: over 20 % of packets lost there</div>
+        <div><svg viewBox="0 0 40 22"><circle cx="20" cy="11" r="14" fill="none" stroke="rgba(242,184,75,.7)" stroke-dasharray="3 4"/></svg>Expected range for each threshold, open ground</div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script src="shared.js"></script>
+<script>
+renderNav('coverage');
+const SESS = getSessions();
+const on = new Set(SESS.map(s => s.n));
+const CELL = 50;
+let board = 'wrist';
+// each board has its own packets on the shared link, so its own signal and losses
+const src = s => board === 'suit' ? (s.hasSuit ? { lost: s.suitLost, rssi: s.rssiSuit } : null) : { lost: s.lost, rssi: s.data.rssi };
+const usable = s => on.has(s.n) && !!src(s);
+let view, cells = new Map();
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function rssiColor(v, a = 1) {
+  const t = clamp((v + 118) / 33, 0, 1), [c0, c1] = t < .5 ? [hex(ZCD.bad), hex(ZCD.warn)] : [hex(ZCD.warn), hex(ZCD.good)], u = t < .5 ? t * 2 : (t - .5) * 2;
+  return `rgba(${c0.map((c, i) => Math.round(lerp(c, c1[i], u))).join(',')},${a})`;
+}
+const dirName = deg => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(deg / 45) % 8];
+
+function compute() {
+  cells = new Map();
+  const pts = [];
+  for (const s of SESS) {
+    if (!usable(s)) continue;
+    const { lost, rssi } = src(s);
+    for (let i = 0; i < s.N; i++) {
+      const [x, y] = s.path[i], key = `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
+      let c = cells.get(key);
+      if (!c) cells.set(key, c = { cx: (Math.floor(x / CELL) + .5) * CELL, cy: (Math.floor(y / CELL) + .5) * CELL, sum: 0, n: 0, lost: 0, total: 0 });
+      c.total++;
+      if (lost[i]) c.lost++; else { c.sum += rssi[i]; c.n++; }
+      pts.push({ d: Math.hypot(x, y), v: lost[i] ? null : rssi[i], x, y });
+    }
+  }
+  for (const c of cells.values()) { c.mean = c.n ? c.sum / c.n : -125; c.loss = c.lost / c.total; c.d = Math.hypot(c.cx, c.cy); }
+  return pts;
+}
+
+function render() {
+  const pts = compute();
+  const avail = SESS.filter(s => src(s));
+  document.getElementById('count').textContent = `${avail.filter(s => on.has(s.n)).length} of ${avail.length} walks`;
+  document.querySelectorAll('#walks button[data-n]').forEach(b => {
+    const s = SESS.find(x => x.n === +b.dataset.n), ok = !!src(s);
+    b.disabled = !ok; b.title = ok ? '' : 'No suit board on this walk';
+    b.setAttribute('aria-pressed', ok && on.has(s.n));
+  });
+  document.querySelectorAll('#board button').forEach(b => b.setAttribute('aria-pressed', b.dataset.b === board));
+  document.getElementById('heroLbl').textContent = `Every reading from the ${board === 'suit' ? 'suit board' : 'wrist board'} on the walks below, placed where it was taken`;
+  document.getElementById('walksSub').textContent = board === 'suit' ? 'The suit board was only on walks 11 to 14' : 'Turn walks off to see how one route did';
+  drawHeat();
+  if (!pts.length) {
+    document.getElementById('headline').textContent = 'No walks selected.';
+    document.getElementById('why').textContent = 'Turn on at least one walk to see coverage.';
+    ['sN', 'sLoss', 'sMin', 'sFar'].forEach(id => document.getElementById(id).textContent = '--');
+    document.getElementById('scatter').innerHTML = ''; document.getElementById('byd').innerHTML = '';
+    return;
+  }
+  // distance bands of 100 m: reliable while the median is nominal and under 10 % of packets are lost
+  const maxD = Math.max(...pts.map(p => p.d)), bands = [];
+  for (let d0 = 0; d0 < maxD; d0 += 100) {
+    const b = pts.filter(p => p.d >= d0 && p.d < d0 + 100);
+    if (!b.length) continue;
+    const vals = b.filter(p => p.v != null).map(p => p.v).sort((a, c) => a - c);
+    bands.push({ d0, med: vals.length ? vals[Math.floor(vals.length / 2)] : -125, loss: 1 - vals.length / b.length, n: b.length });
+  }
+  let reliable = 0;
+  for (const b of bands) { if (b.med >= -100 && b.loss < .1) reliable = b.d0 + 100; else break; }
+  const weak = [...cells.values()].filter(c => c.mean < -110 || c.loss > .2);
+  let dir = '';
+  if (weak.length) {
+    const sx = weak.reduce((s, c) => s + c.cx, 0), sy = weak.reduce((s, c) => s + c.cy, 0);
+    dir = dirName((Math.atan2(sx, sy) * 180 / Math.PI + 360) % 360);
+  }
+  document.getElementById('headline').textContent = `Reliable out to ${(reliable / 1000).toFixed(1)} km.`;
+  document.getElementById('why').textContent = weak.length
+    ? `${weak.length} weak square${weak.length > 1 ? 's' : ''}, mostly ${dir} of base. On this terrain that's the crater rim blocking line of sight, not distance alone.`
+    : 'No weak squares on these walks.';
+  const nPts = pts.length, nLost = pts.filter(p => p.v == null).length, have = pts.filter(p => p.v != null).map(p => p.v);
+  document.getElementById('sN').textContent = nPts.toLocaleString();
+  document.getElementById('sLoss').innerHTML = fmt(nLost / nPts * 100, 1) + '<small> %</small>';
+  document.getElementById('sMin').innerHTML = Math.round(Math.min(...have)) + '<small> dBm</small>';
+  document.getElementById('sFar').innerHTML = fmt(maxD / 1000, 2) + '<small> km</small>';
+  drawScatter(pts, maxD);
+  document.getElementById('byd').innerHTML = bands.filter((_, i) => i % 2 === 0).map(b => {
+    const z = b.loss > .2 ? 'bad' : zoneOf(RANGES.rssi, b.med);
+    return `<div><b>${(b.d0 / 1000).toFixed(1)} km</b><span>${Math.round(b.med)} dBm<br>${Math.round(b.loss * 100)} % lost</span><i style="background:${ZC[z]}"></i></div>`;
+  }).join('');
+}
+
+function drawScatter(pts, maxD) {
+  const W = 600, H = 220, lo = -126, hi = -60, el = document.getElementById('scatter');
+  const X = d => d / maxD * W, Y = v => H - (v - lo) / (hi - lo) * H;
+  let dots = '', miss = '';
+  pts.forEach((p, i) => {
+    if (i % 2) return;
+    if (p.v == null) miss += `M${X(p.d) - 2},${H - 2}l4,-4M${X(p.d) - 2},${H - 6}l4,4`;
+    else dots += `<circle cx="${X(p.d).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="1.8" fill="${ZC[zoneOf(RANGES.rssi, p.v)]}" opacity=".55"/>`;
+  });
+  let model = '';
+  for (let d = 20; d <= maxD; d += maxD / 60) model += `${model ? 'L' : 'M'}${X(d).toFixed(1)},${Y(-40 - 18 * Math.log10(d)).toFixed(1)}`;
+  const lines = [-100, -112].map(v => `<line x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#151816" stroke-dasharray="2 4" opacity=".3"/>`).join('');
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${lines}${dots}
+      <path d="${model}" fill="none" stroke="#151816" stroke-width="1.5" opacity=".5" vector-effect="non-scaling-stroke"/>
+      <path d="${miss}" stroke="#8f918a" stroke-width="1.2" vector-effect="non-scaling-stroke"/></svg>
+    <span class="yl" style="top:${Y(-100) / H * 100}%">-100 dBm</span><span class="yl" style="top:${Y(-112) / H * 100}%">-112 dBm</span>
+    <div class="xl"><span>Base</span><span>Line: open-ground model</span><span>${(maxD / 1000).toFixed(1)} km</span></div>`;
+}
+
+/* ============ map ============ */
+function relayoutMap() {
+  const mapEl = document.getElementById('map');
+  const { W, H } = sizeCanvases(mapEl);
+  const mobile = innerWidth <= 900;
+  const vis = Math.max(320, mobile ? W : document.getElementById('panel').getBoundingClientRect().left - 24);
+  const all = SESS.flatMap(s => s.path.filter((_, i) => i % 4 === 0)).concat([[0, 0]]);
+  view = fitView(W, H, vis, all, mobile ? { x: 30, top: 80, bot: 40 } : { x: 90, top: 100, bot: 80 });
+  paintTerrain(document.getElementById('terrain'), view);
+  updateScale(view);
+  drawHeat();
+}
+function drawHeat() {
+  if (!view) return;
+  const cv = document.getElementById('heat'), ctx = cv.getContext('2d'), dpr = cv.width / view.w;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, view.w, view.h);
+  ctx.fillStyle = 'rgba(12,14,13,.35)'; ctx.fillRect(0, 0, view.w, view.h);
+  drawRings(ctx, view);
+  for (const s of SESS) if (usable(s)) { strokePath(ctx, view, s.path); ctx.strokeStyle = 'rgba(232,228,214,.12)'; ctx.lineWidth = 1; ctx.stroke(); }
+  const px = CELL * view.s;
+  for (const c of cells.values()) {
+    const [x, y] = toScr(view, c.cx, c.cy), r = clamp(Math.sqrt(c.total) * 1.5, 2.5, px * .46);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = c.n ? rssiColor(c.mean, .9) : 'rgba(143,145,138,.8)'; ctx.fill();
+    if (c.loss > .2) { ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.arc(x, y, r + 3.5, 0, 7); ctx.strokeStyle = '#ff6a50'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]); }
+  }
+  drawBase(ctx, view);
+}
+const tip = document.getElementById('tip');
+document.getElementById('map').addEventListener('mousemove', e => {
+  if (!view) return;
+  const r = e.currentTarget.getBoundingClientRect(), [wx, wy] = toWorld(view, e.clientX - r.left, e.clientY - r.top);
+  const c = cells.get(`${Math.floor(wx / CELL)},${Math.floor(wy / CELL)}`);
+  if (!c) { tip.style.display = 'none'; return; }
+  tip.innerHTML = `<b>${c.n ? Math.round(c.mean) + ' dBm' : 'No packets'}</b><span>${c.total} readings, ${Math.round(c.loss * 100)} % lost</span><span>${(c.d / 1000).toFixed(2)} km from base</span>`;
+  tip.style.display = 'block'; tip.style.left = e.clientX + 16 + 'px'; tip.style.top = e.clientY + 16 + 'px';
+});
+document.getElementById('map').addEventListener('mouseleave', () => tip.style.display = 'none');
+
+/* ============ board switch ============ */
+document.querySelectorAll('#board button').forEach(b => b.addEventListener('click', () => { board = b.dataset.b; render(); }));
+
+/* ============ walk filter ============ */
+const wk = document.getElementById('walks');
+wk.innerHTML = SESS.map(s => `<button data-n="${s.n}" aria-pressed="true">${s.title}</button>`).join('') + '<span class="ctl"><button id="all">All</button><button id="none">None</button></span>';
+wk.querySelectorAll('button[data-n]').forEach(b => b.addEventListener('click', () => { const n = +b.dataset.n; on.has(n) ? on.delete(n) : on.add(n); render(); }));
+document.getElementById('all').addEventListener('click', () => { SESS.forEach(s => on.add(s.n)); render(); });
+document.getElementById('none').addEventListener('click', () => { on.clear(); render(); });
+
+relayoutMap();
+render();
+watchJoins(document.getElementById('bento'), [{ a: 'c-scatter', b: 'c-walks' }]);
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(relayoutMap, 120); });
+document.fonts && document.fonts.ready.then(relayoutMap);
+</script>
+</body>
+</html>

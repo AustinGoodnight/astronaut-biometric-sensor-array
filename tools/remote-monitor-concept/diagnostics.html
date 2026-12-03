@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnostics</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+.wrap { max-width: 1180px; margin: 0 auto; padding: 90px clamp(16px, 4vw, 40px) 60px; }
+.head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin-bottom: 22px; }
+.head h1 { margin: 0; font-size: clamp(32px, 4vw, 52px); font-weight: 400; letter-spacing: -.04em; line-height: 1; }
+.head p { margin: 10px 0 0; color: var(--on-dark-2); max-width: 62ch; }
+.devtag { font-size: 12px; padding: 5px 10px; border-radius: 9px; background: var(--dark-2); color: var(--on-dark-2); }
+
+.notice { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; padding: 22px 24px; }
+.notice .ic { width: 48px; height: 48px; border-radius: 16px; background: var(--ink); display: grid; place-items: center; }
+.notice .ic svg { width: 24px; height: 24px; }
+.notice h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+.notice p { margin: 6px 0 0; font-size: 13.5px; color: var(--ink-2); max-width: 70ch; }
+.notice .acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.notice.on { background: var(--dark); color: var(--on-dark); }
+.notice.on p { color: var(--on-dark-2); }
+.notice.on .ic { background: var(--good-d); }
+
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); margin-top: var(--gap); position: relative; }
+.grid .span2 { grid-column: span 2; }
+.grid .span3 { grid-column: 1 / -1; }
+.grid.off .card { opacity: .35; pointer-events: none; }
+.waiting { position: absolute; inset: 0; z-index: 5; display: flex; justify-content: center; align-items: flex-start; padding-top: 110px; pointer-events: none; }
+.waiting span { padding: 10px 16px; border-radius: 999px; background: var(--dark); color: var(--on-dark-2); font-size: 13px; border: 1px solid var(--dark-2); }
+.grid:not(.off) .waiting { display: none; }
+
+.scope { position: relative; height: 150px; margin-top: 14px; border-radius: 14px; background: #171a18; overflow: hidden; }
+.scope.sm { height: 90px; }
+.scope canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.legendrow { display: flex; gap: 14px; font-size: 12px; color: var(--on-dark-2); margin-top: 10px; flex-wrap: wrap; }
+.legendrow i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.big { display: flex; align-items: baseline; gap: 6px; margin-top: 12px; }
+.big .num { font-size: 36px; }
+.big span:last-child { color: var(--on-dark-2); font-size: 13px; }
+.kv .num { font-size: 20px; }
+.ok { color: var(--good-d); }
+
+.sats { display: flex; align-items: flex-end; gap: 4px; height: 70px; margin-top: 14px; }
+.sats div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+.sats i { width: 100%; border-radius: 4px; background: var(--good-d); transition: height .5s; }
+.sats i.weak { background: var(--warn-d); }
+.sats span { font-size: 10.5px; color: var(--on-dark-2); }
+
+.log { font: 12px/1.6 var(--mono); color: #c9c8c0; background: #171a18; border-radius: 14px; padding: 12px 14px; height: 210px; overflow: hidden; margin-top: 14px; display: flex; flex-direction: column; justify-content: flex-end; }
+.log div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.log .t { color: #6f726b; margin-right: 10px; }
+.log .k { color: var(--lilac); margin-right: 10px; display: inline-block; width: 40px; }
+.log .w { color: var(--warn-d); }
+
+@media (max-width: 900px) {
+  .notice { grid-template-columns: 1fr; }
+  .notice .acts { justify-content: flex-start; }
+  .grid { grid-template-columns: 1fr; }
+  .grid .span2 { grid-column: auto; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div>
+      <h1>Diagnostics</h1>
+      <p>Raw sensor data straight from the wrist board, for bring-up and debugging. Simulated in this concept.</p>
+    </div>
+    <span class="devtag">Dev tool</span>
+  </div>
+
+  <section class="card cream notice" id="notice">
+    <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#e9e7de" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg></div>
+    <div>
+      <h2 id="nTitle">Needs a direct connection to the board</h2>
+      <p id="nText">Diagnostics talks to the wrist board over Bluetooth or a USB cable, not through the base station. Connecting puts the board into diagnostic mode: it streams raw sensor data and stops sending RF packets. So this can't run during a walk, and Live will show the link as lost until you leave diagnostic mode.</p>
+    </div>
+    <div class="acts" id="nActs">
+      <button class="btn ink" data-via="Bluetooth">Connect over Bluetooth</button>
+      <button class="btn ink" data-via="USB">Connect over USB</button>
+    </div>
+  </section>
+
+  <div class="grid off" id="grid">
+    <div class="waiting"><span>Waiting for a direct connection</span></div>
+
+    <section class="card dark span2">
+      <div class="card-h"><div class="t">Heart rate sensor<small>Optical (PPG), raw IR and red channels, 100 Hz</small></div><span class="pill" data-s="good">Contact</span></div>
+      <div class="scope"><canvas id="sc-ppg"></canvas></div>
+      <div class="legendrow"><span><i style="background:#ff5a36"></i>IR</span><span><i style="background:#cfc9f5"></i>Red</span><span>Each channel scaled to fit</span></div>
+      <div class="kv">
+        <div><span class="lbl">IR level</span><span class="num" id="ppgDc">--</span></div>
+        <div><span class="lbl">Pulse size (AC/DC)</span><span class="num" id="ppgAc">--</span></div>
+        <div><span class="lbl">LED current</span><span class="num" id="ppgLed">--</span></div>
+        <div><span class="lbl">Beat rate</span><span class="num" id="ppgBpm">--</span></div>
+      </div>
+    </section>
+
+    <section class="card dark">
+      <div class="card-h"><div class="t">Board<small>Wrist-POC</small></div><span class="pill" data-s="good" id="modePill">Diagnostic mode</span></div>
+      <div class="kv" style="display:grid;grid-template-columns:1fr 1fr;gap:16px 20px;margin-top:18px">
+        <div><span class="lbl">Firmware</span><span class="num">0.4.2</span></div>
+        <div><span class="lbl">Uptime</span><span class="num" id="up">--</span></div>
+        <div><span class="lbl">Battery</span><span class="num" id="bv">--</span></div>
+        <div><span class="lbl">Charge</span><span class="num" id="bp">--</span></div>
+        <div><span class="lbl">Board temp</span><span class="num" id="mcu">--</span></div>
+        <div><span class="lbl">RF radio</span><span class="num" style="font-size:16px;margin-top:4px">Paused</span></div>
+      </div>
+    </section>
+
+    <section class="card dark">
+      <div class="card-h"><div class="t">Skin conductance<small>Electrode resistance</small></div><span class="pill" data-s="good">Contact</span></div>
+      <div class="big"><span class="num" id="gk">--</span><span>kΩ</span></div>
+      <div class="scope sm"><canvas id="sc-gsr"></canvas></div>
+      <div class="legendrow"><span id="gus">-- µS</span></div>
+    </section>
+
+    <section class="card dark">
+      <div class="card-h"><div class="t">Skin temperature<small>Raw sensor reading</small></div><span class="pill" data-s="good">OK</span></div>
+      <div class="big"><span class="num" id="tc">--</span><span>°C</span></div>
+      <div class="scope sm"><canvas id="sc-temp"></canvas></div>
+      <div class="legendrow"><span id="trate">--</span></div>
+    </section>
+
+    <section class="card dark">
+      <div class="card-h"><div class="t">Motion<small>Accelerometer magnitude</small></div><span class="pill" data-s="good">OK</span></div>
+      <div class="big"><span class="num" id="steps">--</span><span>steps since connect</span></div>
+      <div class="scope sm"><canvas id="sc-acc"></canvas></div>
+      <div class="legendrow"><span>Peaks over the dashed line count as steps</span></div>
+    </section>
+
+    <section class="card dark">
+      <div class="card-h"><div class="t">GPS<small>Fix and satellite signal</small></div><span class="pill" data-s="good" id="fix">3D fix</span></div>
+      <div class="kv">
+        <div><span class="lbl">Satellites</span><span class="num" id="nsat">--</span></div>
+        <div><span class="lbl">HDOP</span><span class="num" id="hdop">--</span></div>
+        <div><span class="lbl">Position</span><span class="num" style="font-size:14px;margin-top:4px" id="pos">--</span></div>
+      </div>
+      <div class="sats" id="sats"></div>
+    </section>
+
+    <section class="card dark span2">
+      <div class="card-h"><div class="t">Board log<small>Newest at the bottom</small></div><button class="btn" id="pause">Pause log</button></div>
+      <div class="log" id="log"></div>
+    </section>
+  </div>
+</div>
+
+<script src="shared.js"></script>
+<script>
+renderNav('diagnostics');
+let connected = false, via = '', t0 = 0, logPaused = false;
+
+/* ============ scrolling scopes ============ */
+class Scope {
+  constructor(id, chans, opts = {}) { this.cv = document.getElementById(id); this.chans = chans; this.n = opts.n || 500; this.line = opts.line; this.buf = chans.map(() => []); }
+  push(...v) { v.forEach((x, i) => { this.buf[i].push(x); if (this.buf[i].length > this.n) this.buf[i].shift(); }); }
+  draw() {
+    const cv = this.cv, dpr = Math.min(devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight;
+    if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(236,235,228,.05)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let x = 0; x < W; x += 40) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    ctx.stroke();
+    this.buf.forEach((b, ci) => {
+      if (b.length < 2) return;
+      let lo = Math.min(...b), hi = Math.max(...b); const pad = (hi - lo) * .15 || 1; lo -= pad; hi += pad;
+      if (this.line != null && ci === 0) {
+        const y = H - (this.line - lo) / (hi - lo) * H;
+        ctx.setLineDash([3, 4]); ctx.strokeStyle = 'rgba(236,235,228,.25)'; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); ctx.setLineDash([]);
+      }
+      ctx.beginPath();
+      b.forEach((v, i) => { const x = (i + this.n - b.length) / (this.n - 1) * W, y = H - (v - lo) / (hi - lo) * H; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.strokeStyle = this.chans[ci]; ctx.lineWidth = 1.6; ctx.lineJoin = 'round'; ctx.stroke();
+    });
+  }
+}
+const ppg = new Scope('sc-ppg', ['#ff5a36', '#cfc9f5'], { n: 400 });
+const gsr = new Scope('sc-gsr', ['#74d39b'], { n: 300 });
+const temp = new Scope('sc-temp', ['#f2b84b'], { n: 300 });
+const acc = new Scope('sc-acc', ['#cfc9f5'], { n: 300, line: 1.25 });
+
+/* ============ simulated board ============ */
+let ph = 0, bpm = 84, k = 0, steps = 0, accPrev = 1, kOhm = 150, tC = 33.6, sats = [];
+const pulse = p => Math.exp(-(((p - .15) / .07) ** 2)) + .35 * Math.exp(-(((p - .45) / .1) ** 2));
+function sample() { // 50 Hz
+  if (!connected) return;
+  k++;
+  ph = (ph + bpm / 60 / 50) % 1;
+  const wander = Math.sin(k / 50 * 2 * Math.PI * .25) * 280;
+  ppg.push(118000 + 950 * pulse(ph) + wander + (Math.random() - .5) * 120, 96000 + 620 * pulse((ph + .02) % 1) + wander * .8 + (Math.random() - .5) * 120);
+  const stepPh = (k / 50 * 1.8) % 1, a = 1 + .45 * Math.max(0, Math.sin(stepPh * 2 * Math.PI)) ** 3 + (Math.random() - .5) * .08;
+  acc.push(a);
+  if (accPrev < 1.25 && a >= 1.25) steps++;
+  accPrev = a;
+  if (k % 5 === 0) { kOhm += (150 - kOhm) * .02 + (Math.random() - .5) * 2; gsr.push(kOhm); tC += (33.6 - tC) * .01 + (Math.random() - .5) * .02; temp.push(tC); }
+  if (k % 25 === 0) bpm += (84 - bpm) * .1 + (Math.random() - .5) * 2;
+}
+function stats() {
+  if (!connected) return;
+  const s = (performance.now() - t0) / 1000;
+  const ir = ppg.buf[0], dc = ir.reduce((a, b) => a + b, 0) / (ir.length || 1), ac = ir.length ? Math.max(...ir.slice(-100)) - Math.min(...ir.slice(-100)) : 0;
+  set('ppgDc', Math.round(dc / 1000) + '<small> k</small>');
+  set('ppgAc', fmt(ac / dc * 100, 2) + '<small> %</small>');
+  set('ppgLed', '47<small> mA</small>');
+  set('ppgBpm', Math.round(bpm) + '<small> bpm</small>');
+  set('up', fmtDur(s + 3 * 3600 + 12 * 60));
+  set('bv', fmt(3.94 - s / 36000, 2) + '<small> V</small>');
+  set('bp', '81<small> %</small>');
+  set('mcu', fmt(31.2 + Math.sin(s / 30) * .3, 1) + '<small> °C</small>');
+  set('gk', Math.round(kOhm)); document.getElementById('gus').textContent = (1000 / kOhm).toFixed(2) + ' µS';
+  set('tc', fmt(tC, 2)); document.getElementById('trate').textContent = 'Sample every 100 ms, 0.0625 °C steps';
+  set('steps', steps);
+  if (!sats.length) sats = Array.from({ length: 11 }, (_, i) => ({ id: [2, 5, 7, 9, 13, 15, 18, 20, 24, 29, 30][i], snr: 18 + Math.random() * 26 }));
+  sats.forEach(x => x.snr = clamp(x.snr + (Math.random() - .5) * 3, 10, 48));
+  const used = sats.filter(x => x.snr > 25).length;
+  set('nsat', `${used}<small> of ${sats.length}</small>`); set('hdop', fmt(1.6 - used * .08, 1));
+  document.getElementById('pos').textContent = '19.41231°, -155.46022°';
+  document.getElementById('sats').innerHTML = sats.map(x => `<div><i class="${x.snr < 25 ? 'weak' : ''}" style="height:${x.snr / 48 * 100}%"></i><span>${x.id}</span></div>`).join('');
+}
+const set = (id, h) => document.getElementById(id).innerHTML = h;
+
+/* ============ log ============ */
+const logEl = document.getElementById('log'), lines = [];
+function log() {
+  if (!connected || logPaused) return;
+  const s = (performance.now() - t0) / 1000, ts = `${fmtDur(s)}.${String(Math.floor((s % 1) * 1000)).padStart(3, '0')}`;
+  const ir = ppg.buf[0].at(-1) | 0, red = ppg.buf[1].at(-1) | 0;
+  const pick = Math.random();
+  let line;
+  if (pick < .45) line = ['ppg', `ir=${ir} red=${red} led=47 fs=100.0`];
+  else if (pick < .6) line = ['gsr', `r=${kOhm.toFixed(1)}k cond=${(1000 / kOhm).toFixed(2)}uS`];
+  else if (pick < .72) line = ['temp', `skin=${tC.toFixed(3)}C`];
+  else if (pick < .84) line = ['imu', `mag=${(acc.buf[0].at(-1) || 1).toFixed(3)}g steps=${steps}`];
+  else if (pick < .97) line = ['gps', `fix=3d sats=${sats.filter(x => x.snr > 25).length} hdop=1.0`];
+  else line = ['ppg', 'ambient light high, raising LED current', true];
+  lines.push(`<div><span class="t">${ts}</span><span class="k">${line[0]}</span><span class="${line[2] ? 'w' : ''}">${line[1]}</span></div>`);
+  if (lines.length > 40) lines.shift();
+  logEl.innerHTML = lines.join('');
+}
+document.getElementById('pause').addEventListener('click', e => { logPaused = !logPaused; e.target.textContent = logPaused ? 'Resume log' : 'Pause log'; });
+
+/* ============ connect / disconnect ============ */
+function render() {
+  const n = document.getElementById('notice');
+  n.classList.toggle('on', connected); n.classList.toggle('cream', !connected); n.classList.toggle('dark', connected);
+  document.getElementById('grid').classList.toggle('off', !connected);
+  document.getElementById('nTitle').textContent = connected ? `Connected over ${via}, diagnostic mode on` : 'Needs a direct connection to the board';
+  document.getElementById('nText').textContent = connected
+    ? 'The board is streaming raw data and has stopped sending RF packets. Leave diagnostic mode before a walk, or Live will show the link as lost.'
+    : 'Diagnostics talks to the wrist board over Bluetooth or a USB cable, not through the base station. Connecting puts the board into diagnostic mode: it streams raw sensor data and stops sending RF packets. So this can\'t run during a walk, and Live will show the link as lost until you leave diagnostic mode.';
+  const acts = document.getElementById('nActs');
+  acts.innerHTML = connected
+    ? '<button class="btn light" id="leave">Leave diagnostic mode</button>'
+    : '<button class="btn ink" data-via="Bluetooth">Connect over Bluetooth</button><button class="btn ink" data-via="USB">Connect over USB</button>';
+  acts.querySelectorAll('[data-via]').forEach(b => b.addEventListener('click', () => connect(b.dataset.via, b)));
+  const leave = document.getElementById('leave');
+  if (leave) leave.addEventListener('click', () => { connected = false; render(); });
+}
+function connect(how, btn) {
+  btn.textContent = 'Connecting…';
+  document.querySelectorAll('[data-via]').forEach(b => b.disabled = true);
+  setTimeout(() => { connected = true; via = how; t0 = performance.now(); steps = 0; render(); }, 900);
+}
+function frame() { if (connected) [ppg, gsr, temp, acc].forEach(s => s.draw()); requestAnimationFrame(frame); }
+
+render();
+setInterval(sample, 20);
+setInterval(stats, 500);
+setInterval(log, 350);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

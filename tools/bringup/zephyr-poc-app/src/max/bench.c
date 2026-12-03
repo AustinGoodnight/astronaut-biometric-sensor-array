@@ -27,6 +27,7 @@ static uint8_t rawCount;
 static uint16_t rawSeq;
 
 static int16_t mcPre[BATCH], mcPost[BATCH], mcAcc[BATCH][MC_AXES];
+static int16_t mcGyr[BATCH][MC_AXES], mcAccFine[BATCH][MC_AXES];
 static uint8_t mcCount;
 
 void bench_init(const struct bench_handlers *h)
@@ -39,6 +40,11 @@ static void write_bytes(const char *s, size_t n)
     for (size_t i = 0; i < n; i++) {
         uart_poll_out(uart, s[i]); /* CDC ACM drops (never blocks) if the host stalls */
     }
+}
+
+bool bench_active(void)
+{
+    return active;
 }
 
 static void set_active(bool on)
@@ -67,7 +73,7 @@ static void set_active(bool on)
 
 void bench_log(const char *fmt, ...)
 {
-    char line[192];
+    char line[256]; /* the status line is ~160 characters */
     va_list ap;
     int n;
 
@@ -113,17 +119,19 @@ void bench_send_raw(uint32_t ppg, uint32_t slot2)
     write_bytes(line, n);
 }
 
-static int16_t to_i16(float v)
+static int16_t to_i16(float v, float scale)
 {
-    return (int16_t)CLAMP(v * 100.0f, -32767.0f, 32767.0f);
+    return (int16_t)CLAMP(v * scale, -32767.0f, 32767.0f);
 }
 
-void bench_send_mc(float ppg, const float *acc)
+void bench_send_mc(float ppg, const float *acc, const float *gyr)
 {
-    mcPre[mcCount] = to_i16(ppg);
+    mcPre[mcCount] = to_i16(ppg, 100.0f);
     mcPost[mcCount] = mcPre[mcCount];
     for (int a = 0; a < MC_AXES; a++) {
-        mcAcc[mcCount][a] = acc != NULL ? to_i16(acc[a]) : 0;
+        mcAcc[mcCount][a] = acc != NULL ? to_i16(acc[a], 100.0f) : 0;
+        mcAccFine[mcCount][a] = acc != NULL ? to_i16(acc[a], 1000.0f) : 0;
+        mcGyr[mcCount][a] = gyr != NULL ? to_i16(gyr[a], 10000.0f) : 0;
     }
     if (++mcCount < BATCH) {
         return;
@@ -134,12 +142,14 @@ void bench_send_mc(float ppg, const float *acc)
     }
     /* bench_send_raw() ran first for every sample, so this batch covers the same
      * samples as the raw line just sent. */
-    static char line[16 + BATCH * 34]; /* static: too big for the work queue stack */
+    static char line[16 + BATCH * 68]; /* static: too big for the work queue stack */
     int n = snprintf(line, sizeof(line), "mc,%u", (unsigned)(uint16_t)(rawSeq - 1));
 
-    for (int i = 0; i < BATCH && n < (int)sizeof(line) - 34; i++) {
-        n += snprintf(line + n, sizeof(line) - n, ",%d:%d:%d:%d:%d", mcPre[i], mcPost[i],
-                      mcAcc[i][0], mcAcc[i][1], mcAcc[i][2]);
+    for (int i = 0; i < BATCH && n < (int)sizeof(line) - 68; i++) {
+        n += snprintf(line + n, sizeof(line) - n, ",%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d",
+                      mcPre[i], mcPost[i], mcAcc[i][0], mcAcc[i][1], mcAcc[i][2],
+                      mcGyr[i][0], mcGyr[i][1], mcGyr[i][2],
+                      mcAccFine[i][0], mcAccFine[i][1], mcAccFine[i][2]);
     }
     line[n++] = '\r';
     line[n++] = '\n';
@@ -163,6 +173,8 @@ void bench_poll(void)
             ledParsing = true;
         } else if (c == 'S' || c == 's') {
             handlers->set_spectral(c == 'S');
+        } else if (c == 'B') {
+            handlers->reset_baseline();
         } else if (c == 'L') {
             numParsing = true;
             num = 0;

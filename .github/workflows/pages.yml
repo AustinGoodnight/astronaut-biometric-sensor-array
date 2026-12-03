@@ -1,4 +1,4 @@
-name: Deploy web apps (overview, HR dashboard, HR algorithm compare, LoRa range test)
+name: Deploy web apps (overview, HR dashboard, HR algorithm compare, spectral HR, vitals algorithms, LoRa range test)
 
 on:
   push:
@@ -6,6 +6,8 @@ on:
     paths:
       - 'tools/bringup/hr-max30102-ble/ppg_dashboard.html'
       - 'tools/hr-algo-compare/**'
+      - 'tools/spectral-hr/**'
+      - 'tools/vitals-algo/**'
       - 'tools/test-base-station/range-app/**'
       - 'tools/overview/index.html'
       - '.github/pages/**'
@@ -32,10 +34,12 @@ jobs:
       # One sub-URL per app; the root is a small index linking to each.
       - name: Stage the apps
         run: |
-          mkdir -p site/hr-testing site/hr-compare site/lora-range site/overview
+          mkdir -p site/hr-testing site/hr-compare site/spectral-hr site/vitals site/lora-range site/overview
           cp .github/pages/index.html site/index.html
           cp tools/bringup/hr-max30102-ble/ppg_dashboard.html site/hr-testing/index.html
           cp tools/hr-algo-compare/index.html site/hr-compare/index.html
+          cp tools/spectral-hr/index.html site/spectral-hr/index.html
+          cp tools/vitals-algo/index.html tools/vitals-algo/vitals.js site/vitals/
           cp tools/test-base-station/range-app/*.html site/lora-range/
           cp tools/overview/index.html site/overview/index.html
       - uses: actions/upload-pages-artifact@v3

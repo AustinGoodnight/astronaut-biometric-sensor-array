@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+.sheet > header { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 26px; flex-wrap: wrap; }
+.saved { font-size: 13px; color: var(--ink-2); display: inline-flex; align-items: center; gap: 8px; }
+.saved i { width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+.grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.col { display: grid; gap: 18px; }
+
+.rng { padding: 16px 0; border-top: 1px solid #e2e0d7; }
+.rng:first-of-type { border-top: 0; padding-top: 4px; }
+.rng .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.rng .top b { font-weight: 600; font-size: 14px; }
+.rng .top span { font-size: 12px; color: var(--ink-2); }
+.rng .top button { all: unset; cursor: pointer; font-size: 12px; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
+.rng .lin { margin-top: 12px; }
+.rng .lin .mk { display: none; }
+.bounds { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.bounds label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--ink-2); }
+.bounds label i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+input[type=number] {
+  width: 92px; font: 400 15px var(--num-font); color: var(--ink); background: #fff; border: 1.5px solid #dcdad0; border-radius: 12px; padding: 8px 10px; outline: none;
+}
+input[type=number]:focus { border-color: var(--ink); }
+input.bad { border-color: var(--bad); }
+.err { font-size: 12px; color: #c23b26; margin-top: 8px; min-height: 0; }
+
+.field { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid #e2e0d7; }
+.field:first-of-type { border-top: 0; }
+.field p { margin: 0; font-size: 14px; }
+.field p small { display: block; font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+.unit { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+.toggle { all: unset; cursor: pointer; width: 44px; height: 26px; border-radius: 13px; background: #cfcdc3; position: relative; flex: none; transition: background .2s; }
+.toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .2s; }
+.toggle[aria-checked="true"] { background: var(--ink); }
+.toggle[aria-checked="true"]::after { left: 21px; }
+.fontprev { display: flex; gap: 22px; align-items: baseline; margin-top: 14px; }
+.fontprev .num { font-size: 44px; }
+.fontprev .num + .num { font-size: 26px; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body class="page-cream">
+
+<div class="sheet">
+  <header>
+    <div>
+      <h1>Settings</h1>
+      <p>Changes save straight away in this browser and apply to Live, History and Coverage.</p>
+    </div>
+    <span class="saved" id="saved"><i></i>Saved</span>
+  </header>
+
+  <div class="grid">
+    <section class="spec">
+      <h3>Ranges</h3>
+      <p>Where each reading turns from nominal to watch, and from watch to alert. These defaults are placeholders, not medical limits.</p>
+      <div id="ranges"></div>
+    </section>
+
+    <div class="col">
+      <section class="spec">
+        <h3>Alerts</h3>
+        <p>When an out-of-range reading becomes an alert.</p>
+        <div class="field"><p>Alert after a reading stays out of range for<small>Stops a single spike from raising an alert</small></p><span class="unit"><input type="number" min="0" max="600" step="1" data-s="alertDelay"> s</span></div>
+        <div class="field"><p>Play a sound on alerts<small>Live page only</small></p><button class="toggle" role="switch" data-s="sound" aria-label="Play a sound on alerts"></button></div>
+      </section>
+
+      <section class="spec">
+        <h3>Strain score</h3>
+        <p>The top box on Live scores strain from 0 to 10 using how far heart rate and core temp have climbed from rest. Set these to the crew member's resting values.</p>
+        <div class="field"><p>Resting heart rate<small>Measured before the walk</small></p><span class="unit"><input type="number" min="35" max="110" step="1" data-s="restHr"> bpm</span></div>
+        <div class="field"><p>Resting core temp<small>Measured before the walk</small></p><span class="unit"><input type="number" min="35.5" max="38" step="0.1" data-s="restCore"> °C</span></div>
+      </section>
+
+      <section class="spec">
+        <h3>Missing data</h3>
+        <p>The monitor tells these two apart. A stale sensor greys out one card. A lost link greys out everything and shows the last known position.</p>
+        <div class="field"><p>Show a sensor as stale after<small>Packets still arrive, but the sensor's reading isn't fresh</small></p><span class="unit"><input type="number" min="1" max="120" step="1" data-s="staleAfter"> s</span></div>
+        <div class="field"><p>Show the link as lost after<small>No packets at all</small></p><span class="unit"><input type="number" min="1" max="120" step="1" data-s="lostAfter"> s</span></div>
+      </section>
+
+      <section class="spec">
+        <h3>Number font</h3>
+        <p>Used for every reading. Text stays in Inter Tight.</p>
+        <div class="seg" id="font">
+          <button data-f="Plus Jakarta Sans">Plus Jakarta Sans</button>
+          <button data-f="Space Grotesk">Space Grotesk</button>
+        </div>
+        <div class="fontprev"><span class="num">96</span><span class="num">37<small>.6</small></span><span class="num">-93</span></div>
+      </section>
+
+      <section class="spec">
+        <h3>Reset</h3>
+        <p>Put every setting and range back to its default.</p>
+        <button class="btn ink" id="resetAll">Reset everything</button>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script src="shared.js"></script>
+<script>
+renderNav('settings');
+const saved = document.getElementById('saved');
+let flashT;
+function flash(text = 'Saved') { saved.lastChild.textContent = text; saved.style.opacity = 1; clearTimeout(flashT); flashT = setTimeout(() => saved.style.opacity = .6, 900); }
+
+/* ============ ranges ============ */
+function boundLabel(R, i) {
+  // boundary i sits between zone i and zone i + 1
+  const gi = R.zones.findIndex(z => z[2] === 'good');
+  return i < gi ? (R.zones[i][2] === 'bad' ? 'Alert below' : 'Watch below') : (R.zones[i + 1][2] === 'bad' ? 'Alert above' : 'Watch above');
+}
+function renderRanges() {
+  const host = document.getElementById('ranges');
+  host.innerHTML = Object.keys(RANGES).map(k => {
+    const R = RANGES[k], b = boundsOf(R);
+    return `<div class="rng" data-k="${k}">
+      <div class="top"><b>${METRICS[k].name}</b><span>${R.unit}, ${R.min} to ${R.max}</span><button data-reset="${k}">Default</button></div>
+      <div class="lin"></div>
+      <div class="bounds">${b.map((v, i) => {
+        const z = i < R.zones.findIndex(z => z[2] === 'good') ? R.zones[i][2] : R.zones[i + 1][2];
+        return `<label><span><i style="background:${ZC[z]}"></i>${boundLabel(R, i)}</span><input type="number" step="${R.dec ? .1 : 1}" value="${v}" data-i="${i}"></label>`;
+      }).join('')}</div>
+      <div class="err"></div>
+    </div>`;
+  }).join('');
+  host.querySelectorAll('.rng').forEach(row => {
+    const k = row.dataset.k;
+    makeLinear(row.querySelector('.lin'), RANGES[k]);
+    row.querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => onRange(row)));
+  });
+  host.querySelectorAll('[data-reset]').forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.reset;
+    RANGES[k] = structuredClone(DEFAULT_RANGES[k]);
+    saveRanges(); renderRanges(); flash('Reset to default');
+  }));
+}
+function onRange(row) {
+  const k = row.dataset.k, R = RANGES[k], inputs = [...row.querySelectorAll('input')];
+  const vals = inputs.map(i => parseFloat(i.value));
+  const err = row.querySelector('.err');
+  let problem = '';
+  vals.forEach((v, i) => {
+    const bad = isNaN(v) || v <= (i ? vals[i - 1] : R.min) || v >= (i < vals.length - 1 ? vals[i + 1] : R.max);
+    inputs[i].classList.toggle('bad', bad);
+    if (bad && !problem) problem = `Each limit has to sit between its neighbours, inside ${R.min} to ${R.max} ${R.unit}.`;
+  });
+  err.textContent = problem;
+  if (problem) return;
+  RANGES[k] = withBounds(DEFAULT_RANGES[k], vals);
+  makeLinear(row.querySelector('.lin'), RANGES[k]);
+  saveRanges(); flash();
+}
+function saveRanges() {
+  const out = {};
+  for (const k in RANGES) {
+    const b = boundsOf(RANGES[k]), d = boundsOf(DEFAULT_RANGES[k]);
+    if (b.some((v, i) => v !== d[i])) out[k] = b;
+  }
+  save('rm.ranges', out);
+}
+
+/* ============ other settings ============ */
+document.querySelectorAll('input[data-s]').forEach(inp => {
+  inp.value = SETTINGS[inp.dataset.s];
+  inp.addEventListener('input', () => {
+    const v = parseFloat(inp.value), ok = !isNaN(v) && v >= +inp.min && v <= +inp.max;
+    inp.classList.toggle('bad', !ok);
+    if (!ok) return;
+    SETTINGS[inp.dataset.s] = v; saveSettings(); flash();
+  });
+});
+document.querySelectorAll('.toggle').forEach(t => {
+  t.setAttribute('aria-checked', !!SETTINGS[t.dataset.s]);
+  t.addEventListener('click', () => { SETTINGS[t.dataset.s] = !SETTINGS[t.dataset.s]; t.setAttribute('aria-checked', SETTINGS[t.dataset.s]); saveSettings(); flash(); });
+});
+function syncFont() { document.querySelectorAll('#font button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === SETTINGS.numFont)); }
+document.querySelectorAll('#font button').forEach(b => b.addEventListener('click', () => { SETTINGS.numFont = b.dataset.f; saveSettings(); applyFont(); syncFont(); flash(); }));
+document.getElementById('resetAll').addEventListener('click', () => {
+  Object.assign(SETTINGS, DEFAULT_SETTINGS); saveSettings(); applyFont(); syncFont();
+  for (const k in RANGES) RANGES[k] = structuredClone(DEFAULT_RANGES[k]);
+  saveRanges(); renderRanges();
+  document.querySelectorAll('input[data-s]').forEach(inp => { inp.value = SETTINGS[inp.dataset.s]; inp.classList.remove('bad'); });
+  document.querySelectorAll('.toggle').forEach(t => t.setAttribute('aria-checked', !!SETTINGS[t.dataset.s]));
+  flash('Everything reset');
+});
+
+renderRanges();
+syncFont();
+saved.style.opacity = .6;
+</script>
+</body>
+</html>

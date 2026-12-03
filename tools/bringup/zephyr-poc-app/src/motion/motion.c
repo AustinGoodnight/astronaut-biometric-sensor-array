@@ -50,7 +50,7 @@ bool motion_available(void)
     return imu_ok;
 }
 
-int motion_read_accel(float xyz[3])
+static int read_xyz(enum sensor_channel chan, float xyz[3])
 {
     struct sensor_value v[3];
     int err;
@@ -59,9 +59,9 @@ int motion_read_accel(float xyz[3])
         return -ENODEV;
     }
 
-    err = sensor_sample_fetch_chan(imu, SENSOR_CHAN_ACCEL_XYZ);
+    err = sensor_sample_fetch_chan(imu, chan);
     if (err == 0) {
-        err = sensor_channel_get(imu, SENSOR_CHAN_ACCEL_XYZ, v);
+        err = sensor_channel_get(imu, chan, v);
     }
     if (err < 0) {
         return err;
@@ -71,4 +71,16 @@ int motion_read_accel(float xyz[3])
         xyz[i] = (float)sensor_value_to_double(&v[i]);
     }
     return 0;
+}
+
+int motion_read_accel(float xyz[3])
+{
+    return read_xyz(SENSOR_CHAN_ACCEL_XYZ, xyz);
+}
+
+/* The gyro is powered only because the Sense .conf sets CONFIG_LSM6DSL_GYRO_ODR; with
+ * the driver default (0) it stays off and this reads zeros. */
+int motion_read_gyro(float xyz[3])
+{
+    return read_xyz(SENSOR_CHAN_GYRO_XYZ, xyz);
 }

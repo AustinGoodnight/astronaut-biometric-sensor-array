@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <errno.h>
 
 #include <zephyr/kernel.h>
@@ -9,8 +10,10 @@
 #include "persp/persp.h"
 #include "ble/ble.h"
 #include "motion/motion.h"
+#include "max/bench.h"
 #include "max/hr_main.h"
 #include "skin-temp/max30205.h"
+#include "vitals/resp.h"
 
 /* src/max/ logs under this module too (LOG_MODULE_DECLARE). */
 LOG_MODULE_REGISTER(blinky_main, LOG_LEVEL_INF);
@@ -30,7 +33,6 @@ static struct sensor_data sd1;
 struct k_work_delayable sensor_poll;
 static struct k_work_delayable ppg_poll_work;
 
-int respiration_handler(){return 20;}
 int32_t gps_lat_e7_handler(){return 0;}   /* degrees x 10^7, signed */
 int32_t gps_lon_e7_handler(){return 0;}
 int steps_handler(){return 145;}
@@ -130,11 +132,18 @@ static void sensor_polling_handler(struct k_work *work)
 
     ARG_UNUSED(work);
 
-    /* Respiration, temperature, GPS and steps are placeholders, not sensors,
-     * so their flags stay clear. */
+    /* GPS and steps are placeholders, not sensors, so their flags stay clear. */
     sd1.active = 0;
     if (hr_sensor_ok) {
         sd1.active |= BIT(ACT_HR);
+    }
+
+    /* Respiration from the PPG (src/vitals/resp.c): flagged only while there is a
+     * reading, so the receiver shows "--" rather than a stale or made-up number. */
+    float rr = 0;
+
+    if (hr_sensor_ok && resp_latest(&rr)) {
+        sd1.active |= BIT(ACT_RESP);
     }
 
     resistance_kohms = 0;
@@ -160,7 +169,7 @@ static void sensor_polling_handler(struct k_work *work)
     int32_t bpm;
 
     sd1.hr = hr_latest(&bpm) ? bpm : 0;
-    sd1.resp_rate = respiration_handler();
+    sd1.resp_rate = (int)(rr + 0.5f);
     sd1.skin_resistance_kohms = resistance_kohms;
     sd1.skin_temp = (temperature_millicelsius / 1000.0f) * 9.0f / 5.0f + 32.0f;
     sd1.lat_e7 = gps_lat_e7_handler();
@@ -170,6 +179,19 @@ static void sensor_polling_handler(struct k_work *work)
     LOG_INF("Sensor Data - HR: %d, Resp: %d, Resistance: %d kOhm, Temp: %.1f, Lat: %d, Lon: %d, active: 0x%02x",
             sd1.hr, sd1.resp_rate, sd1.skin_resistance_kohms,
             (double)sd1.skin_temp, (int)sd1.lat_e7, (int)sd1.lon_e7, sd1.active);
+
+    /* For the vitals testing page, which records these next to the PPG. */
+    if (bench_active()) {
+        char tText[16] = "--", rText[8] = "--";
+
+        if (sd1.active & BIT(ACT_TEMP)) {
+            snprintf(tText, sizeof(tText), "%ld", (long)temperature_millicelsius);
+        }
+        if (sd1.active & BIT(ACT_RES)) {
+            snprintf(rText, sizeof(rText), "%u", resistance_kohms);
+        }
+        bench_log("aux: temp=%s res=%s", tText, rText);
+    }
 
     data_binary_encoding();
 
