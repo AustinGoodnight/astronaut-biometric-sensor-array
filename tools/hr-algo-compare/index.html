@@ -128,7 +128,7 @@ th { color: var(--ink2); font-weight: 500; position: sticky; top: 0; background:
   .tiles { grid-template-columns: 1fr 1fr; }
 }
 
-/* Side menu: same markup in the Overview, RF, HR and HR compare pages */
+/* Side menu: same markup in the Overview, RF, HR, HR compare and spectral HR pages */
 .icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .app-header #btnMenu { display: inline-flex; align-items: center; background: none; box-shadow: none; padding: 7px 2px; }
 .drawer {
@@ -174,6 +174,7 @@ th { color: var(--ink2); font-weight: 500; position: sticky; top: 0; background:
 <symbol id="i-radio" viewBox="0 0 24 24"><path d="M16.247 7.761a6 6 0 0 1 0 8.478" /> <path d="M19.075 4.933a10 10 0 0 1 0 14.134" /> <path d="M4.925 19.067a10 10 0 0 1 0-14.134" /> <path d="M7.753 16.239a6 6 0 0 1 0-8.478" /> <circle cx="12" cy="12" r="2" /></symbol>
 <symbol id="i-heart-pulse" viewBox="0 0 24 24"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" /> <path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" /></symbol>
 <symbol id="i-git-compare" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3" /> <circle cx="6" cy="6" r="3" /> <path d="M13 6h3a2 2 0 0 1 2 2v7" /> <path d="M11 18H8a2 2 0 0 1-2-2V9" /></symbol>
+<symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" /></symbol>
 </svg>
 <header class="app-header">
   <button id="btnMenu" title="Menu" aria-label="Menu" aria-expanded="false" aria-controls="sideMenu"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
@@ -1252,7 +1253,7 @@ if (qs.get('csv')) fetch(qs.get('csv')).then(r => r.ok ? r.text() : Promise.reje
   .catch(e => toast('Could not load ' + qs.get('csv') + ': ' + e));
 if (!navigator.serial) setConn('USB needs Chrome or Edge', 'warn');
 </script>
-<!-- Side menu (same in the Overview, RF, HR and HR compare pages) -->
+<!-- Side menu (same in the Overview, RF, HR, HR compare and spectral HR pages) -->
 <div class="drawer-backdrop" id="menuBackdrop"></div>
 <nav class="drawer" id="sideMenu" aria-label="Pages">
   <div class="drawer-head">
@@ -1264,6 +1265,7 @@ if (!navigator.serial) setConn('USB needs Chrome or Edge', 'warn');
     <a class="drawer-link" href="../lora-range/"><svg class="icon" aria-hidden="true"><use href="#i-radio"/></svg><span><b>RF</b><small>LoRa range test</small></span></a>
     <a class="drawer-link" href="../hr-testing/"><svg class="icon" aria-hidden="true"><use href="#i-heart-pulse"/></svg><span><b>HR</b><small>PPG monitor</small></span></a>
     <a class="drawer-link current" href="../hr-compare/" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-git-compare"/></svg><span><b>HR compare</b><small>Spectral vs. classic algorithm</small></span></a>
+    <a class="drawer-link" href="../spectral-hr/"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg><span><b>Spectral HR</b><small>Heart rate and its spectrum</small></span></a>
 </nav>
 <script>
 (function () {

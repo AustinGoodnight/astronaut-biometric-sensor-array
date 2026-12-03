@@ -359,6 +359,7 @@ th { color: var(--ink2); font-weight: 500; position: sticky; top: 0; background:
 <symbol id="i-heart-pulse" viewBox="0 0 24 24"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" /> <path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" /></symbol>
 <symbol id="i-git-compare" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3" /> <circle cx="6" cy="6" r="3" /> <path d="M13 6h3a2 2 0 0 1 2 2v7" /> <path d="M11 18H8a2 2 0 0 1-2-2V9" /></symbol>
 <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" /></symbol>
+<symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" /></symbol>
 <symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4" /> <path d="M3.34 19a10 10 0 1 1 17.32 0" /></symbol>
 <symbol id="i-lightbulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" /> <path d="M9 18h6" /> <path d="M10 22h4" /></symbol>
 <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /> <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></symbol>
@@ -1867,7 +1868,7 @@ requestAnimationFrame(frame);
 window.__ppg = { S, get P() { return P; }, startDemo, demoBatch, parseCsv, startReplay, onRaw, onText, C, pushSample };
 { const q = new URLSearchParams(location.search); if (q.has('demo')) startDemo(+q.get('speed') || 1); }
 </script>
-<!-- Side menu (same in the Overview, RF, HR and HR compare pages) -->
+<!-- Side menu (same in the Overview, RF, HR, HR compare and spectral HR pages) -->
 <div class="drawer-backdrop" id="menuBackdrop"></div>
 <nav class="drawer" id="sideMenu" aria-label="Pages">
   <div class="drawer-head">
@@ -1879,6 +1880,7 @@ window.__ppg = { S, get P() { return P; }, startDemo, demoBatch, parseCsv, start
     <a class="drawer-link" href="../lora-range/"><svg class="icon" aria-hidden="true"><use href="#i-radio"/></svg><span><b>RF</b><small>LoRa range test</small></span></a>
     <a class="drawer-link current" href="../hr-testing/" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-heart-pulse"/></svg><span><b>HR</b><small>PPG monitor</small></span></a>
     <a class="drawer-link" href="../hr-compare/"><svg class="icon" aria-hidden="true"><use href="#i-git-compare"/></svg><span><b>HR compare</b><small>Spectral vs. classic algorithm</small></span></a>
+    <a class="drawer-link" href="../spectral-hr/"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg><span><b>Spectral HR</b><small>Heart rate and its spectrum</small></span></a>
 </nav>
 <script>
 (function () {
